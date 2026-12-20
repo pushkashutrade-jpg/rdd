@@ -1,6 +1,6 @@
 'use strict';
 /* ========== JS ========== */
-const VER='2.0.1',VER_DATE='20.12.2026';
+const VER='2.0.0',VER_DATE='20.12.2026';
 const $=s=>document.querySelector(s);
 const DN=['Пн','Вт','Ср','Чт','Пт','Сб','Вс'],DL=['П','В','С','Ч','П','С','В'];
 const DF=['Понедельник','Вторник','Среда','Четверг','Пятница','Суббота','Воскресенье'];
@@ -191,7 +191,7 @@ function close(){
 const modalOpen=()=>$('#md').classList.contains('open');
 function form(t,f,ok,del){
   F={f,ok,del};
-  modal(`<h3>${t}</h3>${f.map(x=>`<label>${x.l}${x.o?`<select id="f_${x.k}">${x.o.map(o=>`<option value="${o[0]}" ${o[0]==x.v?'selected':''}>${o[1]}</option>`).join('')}</select>`:`<input id="f_${x.k}" type="${x.t||'text'}" ${x.t=='number'?'inputmode="decimal"':''} value="${esc(x.v??'')}">`}</label>`).join('')}<div class="err" id="er"></div><div class="row"><button class="b" data-a="ok">Готово</button>${del?'<button class="b red" data-a="fdel">Удалить</button>':''}<button class="b gh" data-a="close">Отмена</button></div>`);
+  modal(`<h3>${t}</h3>${f.map(x=>x.count?counter(x.l,x.v,...x.count,x.k,!!x.optional):`<label>${x.l}${x.o?`<select id="f_${x.k}">${x.o.map(o=>`<option value="${o[0]}" ${o[0]==x.v?'selected':''}>${o[1]}</option>`).join('')}</select>`:`<input id="f_${x.k}" type="${x.t||'text'}" ${x.t=='number'?'inputmode="decimal"':''} value="${esc(x.v??'')}">`}</label>`).join('')}<div class="err" id="er"></div><div class="row"><button class="b" data-a="ok">Готово</button>${del?'<button class="b red" data-a="fdel">Удалить</button>':''}<button class="b gh" data-a="close">Отмена</button></div>`);
 }
 const avHTML=(n,ic)=>S.avatar?`<img src="${esc(S.avatar)}" alt="" style="width:${n}px;height:${n}px;border-radius:50%;object-fit:cover;display:block">`:svg(USER,ic||Math.round(n*.6));
 function squarePhoto(file,size,cb){
@@ -414,7 +414,7 @@ A.psd=()=>{DR={};close();tab=AFTER==null?0:AFTER;AFTER=null;render()};
 A.gs=d=>{
   if(d.k=='m')return A.gl();
   const b=d.k=='b';
-  form(b?'Цель недели':'Цель серии',[{k:'v',t:'number',l:b?'Процент выполнения плана (1–100)':'Дней подряд',v:b?S.g.b:S.g.s}],v=>{const n=Math.round(num(v.v));if(!(n>=1)||(b&&n>100))return b?'Введите число от 1 до 100':'Введите число от 1';b?S.g.b=n:S.g.s=n});
+  form(b?'Цель недели':'Цель серии',[{k:'v',t:'number',count:[1,b?100:Number.MAX_SAFE_INTEGER,1,1],l:b?'Процент выполнения плана (1–100)':'Дней подряд',v:b?S.g.b:S.g.s}],v=>{const n=Math.round(num(v.v));if(!(n>=1)||(b&&n>100))return b?'Введите число от 1 до 100':'Введите число от 1';b?S.g.b=n:S.g.s=n});
 };
 A.ga=()=>form('Новая цель',[{k:'t',l:'Название'},{k:'u',t:'date',l:'Срок',v:T().slice(0,4)+'-12-31'}],v=>{if(!v.t.trim())return'Введите название';if(!v.u)return'Укажите срок';S.goals.push({id:uid(),t:v.t.trim(),until:v.u,done:false})});
 A.ge=d=>{const x=S.goals.find(q=>q.id==d.i);if(!x)return;form('Цель',[{k:'t',l:'Название',v:x.t},{k:'u',t:'date',l:'Срок',v:x.until}],v=>{if(!v.t.trim())return'Введите название';if(!v.u)return'Укажите срок';x.t=v.t.trim();x.until=v.u},1);F.del=()=>{S.goals=S.goals.filter(q=>q!=x)}};
@@ -450,7 +450,7 @@ A.rall=()=>{RA=false;modal(`<h3>Сбросить всё?</h3><small>Будут �
 A.rallok=()=>{if(!RA){RA=true;$('#er').textContent='Нажмите ещё раз, чтобы удалить всё без возможности вернуть.';$('#rallb').textContent='Точно удалить';return}
   RESETTING=true;clearTimeout(svT);try{['rd2','rd2_backup','rd2_corrupt'].forEach(k=>localStorage.removeItem(k));localStorage.setItem('rd2_nomig','1')}catch(e){}
   location.reload()};
-A.wn=()=>modal(`<h3>Что нового · ${VER}</h3><div class="wnl"><b>RD 2.0.1</b><br>Исправлен ввод текста на iPhone: клавиатура больше не закрывает окно и не ломает нижнее меню.<br><br><b>RD 2.0.0</b><br>Сворачивай задачи на главной и переключай вкладки движением пальца.</div><div class="row" style="margin-top:14px"><button class="b gh" style="flex:1" data-a="wnClose">Закрыть</button></div>`);A.wnSet=()=>{close();tab=5;render();$('#v').scrollTop=0};A.wnClose=()=>{close();setTimeout(checkRemind,400)};
+A.wn=()=>modal(`<h3>Что нового · ${VER}</h3><div class="wnl"><b>RD 2.0.0</b><br>Показатели тела и цели можно менять кнопками − и +.<br>Сворачивай задачи на главной и переключай вкладки движением пальца.</div><div class="row" style="margin-top:14px"><button class="b gh" style="flex:1" data-a="wnClose">Закрыть</button></div>`);A.wnSet=()=>{close();tab=5;render();$('#v').scrollTop=0};A.wnClose=()=>{close();setTimeout(checkRemind,400)};
 
 function buildExp(){return JSON.stringify({app:'RD',ver:VER,at:new Date().toISOString(),data:S})}
 A.exp=()=>{EXP=buildExp();modal(`<h3>экспорт данных</h3><small>Размер: ${Math.round(EXP.length/102.4)/10} КБ.</small><div class="row" style="margin:12px 0;flex-wrap:wrap"><button class="b" data-a="dl">Сохранить файл</button><button class="b gh" data-a="cp">Скопировать</button><button class="b gh" data-a="shr">Поделиться</button></div><div class="err" id="er"></div><button class="b gh" data-a="close" style="width:100%">Закрыть</button>`)};
@@ -547,7 +547,7 @@ A.crX=()=>{CR=null;close()};
 A.crOk=()=>{const c=CR;if(!c)return;const o=document.createElement('canvas');o.width=o.height=256;const k=256/c.W,sc=c.bs*c.z,x=o.getContext('2d');x.fillStyle='#000';x.fillRect(0,0,256,256);x.drawImage(c.im,c.ox*k,c.oy*k,c.im.width*sc*k,c.im.height*sc*k);const url=o.toDataURL('image/jpeg',.88),cb=c.cb;CR=null;close();cb(url)};
 
 /* ========== points, streak freeze ========== */
-A.mgoal=()=>form('Цель тренировок в месяц',[{k:'g',t:'number',l:'Тренировок в месяц',v:S.mGoal||''}],v=>{const n=Math.round(num(v.g));if(String(v.g).trim()!==''&&!(n>=0&&n<=62))return'Введите число от 0 до 62';S.mGoal=n>0?n:0});
+A.mgoal=()=>form('Цель тренировок в месяц',[{k:'g',t:'number',count:[0,62,1,0],l:'Тренировок в месяц',v:S.mGoal||''}],v=>{const n=Math.round(num(v.g));if(String(v.g).trim()!==''&&!(n>=0&&n<=62))return'Введите число от 0 до 62';S.mGoal=n>0?n:0});
 const curRows=(sel0,act,extra,first)=>(first?[first,...CUR]:CUR).map(([c,n])=>RW(ICO.rub,n,c==sel0?'<span class="v">✓</span>':(c&&c!='RUB'&&!rate(c)?'<span class="v">нет курса</span>':''),act,`data-c="${c}" ${extra||''}`)).join('');
 function curModal(t,rows){modal(`<h3>${t}</h3><div class="grp" style="background:var(--s2)">${rows}</div><button class="b gh" data-a="close" style="width:100%">Закрыть</button>`)}
 A.pcur=d=>curModal('Валюта панели',curRows(S.pc[d.k]||'','pcset',`data-k="${d.k}"`,['','Как в настройках · '+csym(dcur())]));

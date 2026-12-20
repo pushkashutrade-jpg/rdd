@@ -21,7 +21,13 @@ const measurements=[['weight','Вес, кг',600],['mood','Самочувств�
 A.measure=({d=sel})=>{
   if(d>T())return toast('Выбери сегодняшний или прошедший день');
   const next={...bodyState(d)};
-  form(dateLabel(d),measurements.map(([k,l])=>({k,l,v:next[k]??''})),v=>{
+  form(dateLabel(d),measurements.map(([k,l,max])=>{
+    const last=Object.keys(S.body).filter(day=>day<d&&bodyState(day)[k]!=null).sort().pop();
+    const base=Number(last&&bodyState(last)[k]);
+    const min=k==='sleep'?0:k==='weight'?0.1:1;
+    const fallback={weight:70,sleep:8,mood:3,energy:3};
+    return {k,l,v:next[k]??'',optional:true,count:[min,max,k==='weight'?0.1:k==='sleep'?0.25:1,base>=min&&base<=max?base:fallback[k]]};
+  }),v=>{
     for(const [k,l,max] of measurements){
       const raw=v[k].trim();
       if(!raw){delete next[k];continue}
@@ -70,7 +76,7 @@ A.setDone=({i,k})=>{
   render();
 };
 function exerciseRow(e={}){
-  return `<fieldset><input placeholder="Упражнение" value="${esc(e.name||'')}"><div class="g2"><label>Подходы<input type="number" value="${e.sets||3}"></label><label>Повторы / время<input value="${esc(e.reps||'10')}"></label></div><input placeholder="Вес, отдых, техника" value="${esc(e.note||'')}"><button class="link" data-a="removeExercise">Убрать упражнение</button></fieldset>`;
+  return `<fieldset><input placeholder="Упражнение" value="${esc(e.name||'')}">${counter("Подходы",e.sets||3,1,50)}<div class="repBox">${/^\d+$/.test(e.reps||"10")?counter("Повторы",e.reps||10,1,99999):repText(e.reps)}<button class="link" data-a="repMode">Повторы / время · сменить формат</button></div><input placeholder="Вес, отдых, техника" value="${esc(e.note||'')}"><button class="link" data-a="removeExercise">Убрать упражнение</button></fieldset>`;
 }
 A.program=({i})=>{
   const p=S.programs.find(x=>x.id===i);
@@ -96,4 +102,64 @@ A.saveProgram=({i})=>{
     Object.assign(p,{name,items});
   }else S.programs.push({id:uid(),name,items});
   close();render();
+};
+function counter(label,value,min,max,step=1,base=min,key='',optional=false){
+  const empty=value==null||value==='';
+  const v=empty?base:Number(value);
+  return `<div class="counter" role="group" aria-label="${esc(label)}" data-min="${min}" data-max="${max}" data-step="${step}" data-base="${base}" data-key="${key}">
+    <div class="row sp"><span>${esc(label)}</span>${optional?'<button type="button" class="link" data-a="eraseCount">Очистить</button>':''}</div>
+    <input type="hidden" ${key?'id="f_'+key+'"':''} value="${empty?'':v}">
+    <div class="adjust">
+    <button type="button" data-a="adjust" data-dir="-1" aria-label="Уменьшить · ${esc(label)}" ${!empty&&v<=min?'disabled':''}>−</button>
+    <button type="button" data-a="pickCount" aria-live="polite" ${empty?'':'disabled'}>${countText(key,v,empty)}</button>
+    <button type="button" data-a="adjust" data-dir="1" aria-label="Увеличить · ${esc(label)}" ${!empty&&v>=max?'disabled':''}>+</button>
+    </div></div>`;
+}
+function countText(key,v,empty){
+  const text=key==='sleep'?Math.floor(Math.round(v*60)/60)+' ч '+String(Math.round(v*60)%60).padStart(2,'0')+' мин':String(v).replace('.',',')+(key==='weight'?' кг':'');
+  return empty?'Выбрать '+text:text;
+}
+function setCount(box,value){
+  const {min,max,base,key}=box.dataset;
+  const empty=value==='';
+  const v=empty?+base:Math.max(+min,Math.min(+max,+value.toFixed(5)));
+  box.querySelector('input').value=empty?'':v;
+  const center=box.querySelector('[data-a=pickCount]');
+  center.textContent=countText(key,v,empty);
+  center.disabled=!empty;
+  box.querySelector('[data-dir="-1"]').disabled=!empty&&v<=+min;
+  box.querySelector('[data-dir="1"]').disabled=!empty&&v>=+max;
+}
+A.eraseCount=(_,el)=>setCount(el.closest('.counter'),'');
+A.pickCount=(_,el)=>{const box=el.closest('.counter');setCount(box,+box.dataset.base)};
+function tick(el,mult=1){
+  const box=el.closest('.counter');
+  const current=Number(box.querySelector('input').value||box.dataset.base);
+  setCount(box,current+Number(el.dataset.dir)*box.dataset.step*mult);
+}
+let holdTimer,heldButton;
+A.adjust=(_,el,event)=>{if(heldButton!==el||!event.detail)tick(el);heldButton=null};
+function endCount(){clearTimeout(holdTimer)}
+document.addEventListener('pointerdown',e=>{
+  endCount();heldButton=null;
+  const el=e.target.closest('[data-a=adjust]');
+  if(!el||el.disabled||e.button!==0)return;
+  let n=0;
+  const repeat=()=>{
+    if(!el.isConnected||el.disabled||!modalOpen())return;
+    heldButton=el;
+    tick(el,++n>12&&el.closest('.counter').dataset.key==='weight'?10:1);
+    holdTimer=setTimeout(repeat,95);
+  };
+  holdTimer=setTimeout(repeat,390);
+});
+for(const event of ['pointerup','pointercancel','pointerleave','visibilitychange'])document.addEventListener(event,endCount);
+window.addEventListener('blur',endCount);
+
+function repText(v){return '<label>Повторы / время<input value="'+esc(v)+'"></label>'}
+A.repMode=(_,el)=>{
+  const box=el.closest('.repBox'),input=box.querySelector('input');
+  const value=input.value;
+  if(input.type!=='hidden'&&!/^[1-9]\d{0,4}$/.test(value))return toast('Для счётчика укажи число повторов');
+  box.firstElementChild.outerHTML=input.type==='hidden'?repText(value):counter('Повторы',value,1,99999);
 };

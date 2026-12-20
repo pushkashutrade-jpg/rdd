@@ -402,6 +402,15 @@ svg rect.bar-r{animation:none!important;transition:y .32s var(--ease),height .32
 
 
 
-/* ===== RD 2.0.1: клавиатура iOS ===== */
+/* ===== RD 2.0.0: клавиатура iOS ===== */
 html.kb .sh{padding-bottom:18px;max-height:96%}
 body{position:fixed;inset:0;width:100%}
+.counter{margin:10px 0 14px;min-width:0}
+.counter>.row{font-size:14px;color:var(--mu);min-height:32px}
+.counter .link{font-size:13px;padding:7px 0}
+.adjust{display:grid;grid-template-columns:48px 1fr 48px;background:var(--s2);padding:4px;border-radius:20px;align-items:center}
+.adjust button{min-height:44px;background:var(--s3);color:var(--tx);border:none;border-radius:16px;font:600 24px system-ui;touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.adjust button[data-a=pickCount]{background:none;font-size:14px;font-variant-numeric:tabular-nums}
+.adjust button[data-a=pickCount]:disabled{font-size:19px;opacity:1;cursor:default}
+.adjust button[data-dir]:disabled{opacity:.3}
+.adjust button[data-dir]:active{background:var(--inv);color:var(--invt)}
