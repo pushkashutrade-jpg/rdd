@@ -4,9 +4,7 @@ document.addEventListener('click',e=>{
   const f=A[el.dataset.a];if(f)f(el.dataset,el,e);
 });
 document.addEventListener('keydown',e=>{if(e.key=='Enter'&&F&&e.target.tagName=='INPUT'&&e.target.type!='file'){e.preventDefault();A.ok()}});
-let sx=0;
-document.addEventListener('touchstart',e=>{sx=e.touches[0].clientX;LT=Date.now()},{passive:true});
-document.addEventListener('touchend',e=>{LT=Date.now();if(!e.target.closest('.strip'))return;const dx=e.changedTouches[0].clientX-sx;if(Math.abs(dx)>60){dir=dx<0?1:-1;sel=add(sel,dx<0?7:-7);render()}},{passive:true});
+document.addEventListener('pointerdown',()=>{LT=Date.now()},{passive:true});
 ['gesturestart','gesturechange','gestureend'].forEach(n=>document.addEventListener(n,e=>e.preventDefault()));
 document.addEventListener('dblclick',e=>e.preventDefault());
 document.addEventListener('contextmenu',e=>{if(!e.target.closest('input,textarea'))e.preventDefault()});
@@ -35,8 +33,6 @@ addEventListener('pagehide',flush);
 if('serviceWorker' in navigator){
   addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
 }
-addEventListener('resize',fixSp);
-if(document.fonts&&document.fonts.ready)document.fonts.ready.then(fixSp);
 setInterval(()=>{if(T()!=day){if(sel==day)sel=T();day=T();if(!modalOpen()&&tab!=6)render()}checkRemind();checkBuddy()},60000);
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 
@@ -79,6 +75,74 @@ function renderNav(){
   addEventListener('resize',()=>navBub(tab<5?tab:-1,true));
 })();
 
+const selectorTracks='.seg,.chips,.strip,.thp';
+let slide=null;
+function moveHighlight(track,item,center){
+  const width=item.offsetWidth;
+  const left=center==null?item.offsetLeft:Math.max(0,Math.min(track.scrollWidth-width,center-width/2));
+  track.style.setProperty('--slide-x',left+'px');
+  track.style.setProperty('--slide-y',item.offsetTop+'px');
+  track.style.setProperty('--slide-w',width+'px');
+  track.style.setProperty('--slide-h',(track.matches('.thp')?item.firstElementChild.offsetHeight:item.offsetHeight)+'px');
+}
+function positionSelectors(){
+  document.querySelectorAll(selectorTracks).forEach(track=>{
+    const item=track.querySelector(':scope > .on');
+    if(!item||slide?.track===track)return;
+    moveHighlight(track,item);
+    if(track.matches('.chips')&&track.scrollWidth>track.clientWidth){
+      const x=item.offsetLeft-(track.clientWidth-item.offsetWidth)/2;
+      track.scrollTo({left:x,behavior:NB.rm?'instant':'smooth'});
+    }
+  });
+}
+addEventListener('resize',positionSelectors);
+document.fonts?.ready.then(positionSelectors);
+document.addEventListener('pointerdown',e=>{
+  if(!e.isPrimary||e.button!==0||slide)return;
+  const item=e.target.closest('[data-a]');
+  const track=item?.parentElement;
+  if(!track?.matches(selectorTracks)||item.tagName==='BUTTON')return;
+  slide={track,item,id:e.pointerId,x:e.clientX,y:e.clientY,dragging:false,time:performance.now()};
+});
+document.addEventListener('pointermove',e=>{
+  if(!slide||slide.id!==e.pointerId)return;
+  const {track,x,y}=slide;
+  if(!slide.dragging){
+    if(Math.abs(e.clientY-y)>Math.abs(e.clientX-x)+4){slide=null;return}
+    if(Math.abs(e.clientX-x)<6)return;
+    slide.dragging=true;
+    track.setPointerCapture(e.pointerId);
+    track.classList.add('sliding');
+  }
+  const rect=track.getBoundingClientRect();
+  if(track.matches('.chips')){
+    if(e.clientX<rect.left+30)track.scrollLeft-=12;
+    if(e.clientX>rect.right-30)track.scrollLeft+=12;
+  }
+  const center=e.clientX-rect.left+track.scrollLeft;
+  const distance=item=>Math.abs(center-item.offsetLeft-item.offsetWidth/2);
+  const items=[...track.querySelectorAll(':scope > div[data-a]')];
+  slide.item=items.reduce((a,b)=>distance(a)<distance(b)?a:b);
+  moveHighlight(track,slide.item,center);
+});
+function endSlide(e){
+  if(slide?.id!==e.pointerId)return;
+  const {track,item,x,time,dragging}=slide;
+  slide=null;
+  if(!dragging)return;
+  track.classList.remove('sliding');
+  if(e.type==='pointerup'){
+    const dx=e.clientX-x;
+    if(track.matches('.strip')&&Math.abs(dx)>65&&performance.now()-time<270){
+      A.wk({n:dx<0?7:-7});
+    }else if(!item.classList.contains('on')&&item.isConnected)item.click();
+  }
+  positionSelectors();
+}
+document.addEventListener('pointerup',endSlide);
+document.addEventListener('pointercancel',endSlide);
+
 function showTransferNotice(){
   const key='rd-transfer-2:'+location.pathname.replace(/index\.html$/,'');
   try{if(localStorage.getItem(key))return}catch{}
@@ -88,7 +152,7 @@ function showTransferNotice(){
     <p>1. В старой версии открой <b>Настройки → Экспорт → Скопировать</b>.</p>
     <p>2. Открой RD по новой ссылке, чтобы загрузить обновление.</p>
     <p>3. Если данные не появились, выбери <b>Импорт</b>, вставь скопированный текст и подтверди замену данных.</p>
-    <small>Если всё уже на месте или ты впервые в RD, нажми «Продолжить». Видео хранятся отдельно.</small>
+    <small>Если всё уже на месте или ты впервые в RD, нажми «Продолжить».</small>
     ${FRESH?'':'<button class="b gh full" data-a="exp">Экспорт данных</button>'}
     <button class="b full" data-a="imp">Импорт из текста</button>
     <button class="b gh full" data-a="close">Продолжить</button>

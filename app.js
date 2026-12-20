@@ -1,6 +1,6 @@
 'use strict';
 /* ========== JS ========== */
-const VER='2.0.0',VER_DATE='20.12.2026';
+const VER='2.0.1',VER_DATE='20.12.2026';
 const $=s=>document.querySelector(s);
 const DN=['Пн','Вт','Ср','Чт','Пт','Сб','Вс'],DL=['П','В','С','Ч','П','С','В'];
 const DF=['Понедельник','Вторник','Среда','Четверг','Пятница','Суббота','Воскресенье'];
@@ -135,7 +135,7 @@ let svT=0,saveWarned=false,RESETTING=false;
 function flush(){if(RESETTING)return;clearTimeout(svT);svT=0;try{localStorage.setItem('rd2',JSON.stringify(S))}catch(e){if(!saveWarned){saveWarned=true;toast('Не удалось сохранить данные. Сделайте экспорт.')}}}
 function save(){if(!svT)svT=setTimeout(flush,300)}
 
-let tab=0,sel=T(),per='m',dir=0,F=null,HL=60,ps=0,ck='d',DR={},PEND=null,AFTER=null,calOpen=false,gp=0,lastTab=-1,lpF=false,lpT=0,LT=0,EXP='',impArm=false;
+let tab=0,sel=T(),per='m',dir=0,F=null,HL=60,ps=0,ck='d',DR={},PEND=null,AFTER=null,calOpen=false,lastTab=-1,lpF=false,lpT=0,LT=0,EXP='',impArm=false;
 
 const CS={RUB:'₽',USD:'$',EUR:'€',UZS:'сум'};
 const alloc=(a,cs)=>{const o={};let s=0;cs.forEach(c=>{o[c.id]=Math.floor(a*c.p)/100;s+=o[c.id]});o.sav=+((o.sav||0)+a-s).toFixed(2);return o};
@@ -182,7 +182,6 @@ const prog=p=>`<div class="bar"><i style="width:${Math.max(0,Math.min(p,100))}%"
 function toast(m){const t=$('#ts');t.textContent=m;t.className='on';clearTimeout(toast.h);toast.h=setTimeout(()=>{t.className=''},2400)}
 function modal(h){const m=$('#md');m.innerHTML=`<div class="sh">${h}</div>`;m.classList.add('open')}
 function close(){
-  if(playingURL){$('#md video')?.pause();URL.revokeObjectURL(playingURL);playingURL=null}
   $('#md').classList.remove('open');F=null}
 const modalOpen=()=>$('#md').classList.contains('open');
 function form(t,f,ok,del){
@@ -283,20 +282,50 @@ function settings(){
 <div class="sh2">О приложении</div><div class="grp">${R(ICO.inf,'Версия',`<span class="v">${VER} · ${VER_DATE}</span>`,'nop')}${R(ICO.spk,'Что нового',ch(''),'wn')}</div>`;
 }
 
-function fixSp(){
-  const v=$('#v');let sp=$('#sp');if(!sp){sp=document.createElement('div');sp.id='sp';v.appendChild(sp)}
-  sp.style.height='0px';const nat=sp.offsetTop+parseFloat(getComputedStyle(v).paddingBottom);sp.style.height=Math.max(0,v.clientHeight-nat+2)+'px';
+// Preserve focus, scroll position and animations when only data changes.
+function syncContent(parent,source){
+  const children=[...source.childNodes];
+  for(const [index,next] of children.entries()){
+    const current=parent.childNodes[index];
+    if(!current){parent.append(next);continue}
+    if(current.isEqualNode(next))continue;
+    if(current.nodeName!==next.nodeName||current.nodeType!==1||
+       current.dataset.a!==next.dataset.a||current.dataset.w!==next.dataset.w){
+      current.replaceWith(next);
+      continue;
+    }
+    const track=current.matches('.seg,.chips,.strip,.thp');
+    for(const attr of [...current.attributes]){
+      if(attr.name==='style'&&track||attr.name==='open'&&current.matches('details'))continue;
+      if(!next.hasAttribute(attr.name))current.removeAttribute(attr.name);
+    }
+    for(const {name,value} of next.attributes){
+      if(current.getAttribute(name)!==value)current.setAttribute(name,value);
+    }
+    if(current.matches('input,textarea')&&current.value!==next.value)current.value=next.value;
+    syncContent(current,next);
+  }
+  while(parent.childNodes.length>children.length)parent.lastChild.remove();
 }
 function render(){
   applyTheme();
   const featured=mainSeries();
   if(featured&&cur(featured)>(S.rb?.d||0))S.rb={d:cur(featured),i:tierIdx(cur(featured)),n:featured.n};
-  const v=$('#v'),changed=lastTab!=tab;lastTab=tab;
-  v.innerHTML=[home,plan,body,money,streaks,settings,profile][tab]();
-  if(changed){v.classList.remove('in');void v.offsetWidth;v.classList.add('in');v.scrollTop=0}
-  fixSp();dir=0;
+  const v=$('#v'),changed=lastTab!==tab;
+  const html=[home,plan,body,money,streaks,settings,profile][tab]();
+  if(changed){
+    lastTab=tab;
+    v.innerHTML=html;
+    v.scrollTop=0;
+    if(!NB.rm)v.animate([{transform:'translateY(5px)',opacity:.85},{transform:'none',opacity:1}],{duration:185,easing:'ease-out'});
+  }else{
+    const template=document.createElement('template');
+    template.innerHTML=html;
+    syncContent(v,template.content);
+  }
+  dir=0;
   renderNav();
-  const g=$('.gauge');if(g){const p=+g.dataset.p;requestAnimationFrame(()=>requestAnimationFrame(()=>g.style.setProperty('--p',p)));gp=p}
+  positionSelectors();
   save();
 }
 function softRender(){if(Date.now()-LT<700){clearTimeout(softRender.h);softRender.h=setTimeout(softRender,750);return}if(tab!=6&&!modalOpen())render()}
@@ -319,7 +348,7 @@ A.tt=()=>{S.hideT=!S.hideT;render()};
 A.ct=()=>{calOpen=!calOpen;render()};
 A.msel=d=>{sel=d.d;calOpen=false;render()};
 A.mn=d=>{const x=pd(sel),m=x.getMonth()+ +d.n,n=dim(x.getFullYear(),m);sel=ymd(new Date(x.getFullYear(),m,Math.min(x.getDate(),n)));render()};
-A.ta=()=>form('Новая задача на день',[{k:'t',l:'Название'},{k:'d',t:'date',l:'Только на дату',v:sel}],v=>{if(!v.t.trim())return'Введите название';if(!v.d)return'Укажите дату';(S.once[v.d]=S.once[v.d]||[]).push({id:uid(),t:v.t.trim()})});
+A.ta=()=>form('Новая задача на день',[{k:'t',l:'Название'},{k:'d',t:'date',l:'Только на дату',v:sel}],v=>{if(!v.t.trim())return'Введите название';if(!v.d)return'Укажите дату';if(tab===0)S.hideT=false;(S.once[v.d]=S.once[v.d]||[]).push({id:uid(),t:v.t.trim()})});
 A.bodyState=d=>{const v=bodyState(sel),k=d.k,old=+v[k]||0,max=k=='sleep'?10:5;v[k]=old>=max?0:old+1;S.body[sel]=v;render()};
 A.bodySession=()=>{const v=bodyState(sel);v.session=true;S.body[sel]=v;const a=S.once[sel]=S.once[sel]||[];if(a.some(x=>x.t=='15 минут движения'))return toast('15 минут движения уже есть в плане');a.unshift({id:uid(),t:'15 минут движения',w:1});render();toast('Тренировка добавлена в план')};
 A.bodyDetail=()=>form('Тренировка',[{k:'t',l:'Что сделаете',v:'Прогулка 30 минут'}],v=>{if(!v.t.trim())return'Введите активность';const a=S.once[sel]=S.once[sel]||[];a.unshift({id:uid(),t:v.t.trim(),w:1});const b=bodyState(sel);b.session=true;S.body[sel]=b;toast('Тренировка добавлена в план')});
@@ -360,7 +389,11 @@ A.ex=(d,el,event)=>{event.preventDefault();S.ex[d.i]=!S.ex[d.i];render()};
 A.prof=()=>{if(lpF){lpF=false;return}tab=6;ps=0;render();$('#v').scrollTop=0};
 A.set=()=>{tab=5;render();$('#v').scrollTop=0};
 A.ps=d=>{document.querySelectorAll('textarea[data-w]').forEach(t=>{DR[t.dataset.w]=t.value});ps=+d.p;render()};
-A.pc=d=>{document.querySelectorAll('textarea[data-w]').forEach(t=>{DR[t.dataset.w]=t.value});const x=($('.chips')||{}).scrollLeft||0;ck=d.k;render();const c=$('.chips');if(c)c.scrollLeft=x};
+A.pc=d=>{
+  document.querySelectorAll('textarea[data-w]').forEach(t=>{DR[t.dataset.w]=t.value});
+  ck=d.k;
+  render();
+};
 A.cycleEdit=()=>{tab=6;ps=2;render();$('#v').scrollTop=0};
 const sync=(arr,txt)=>{const ln=txt.split('\n').map(q=>q.trim()).filter(Boolean),old=(arr||[]).slice(),used=new Set(),res=ln.map(t=>{const o=old.find(x=>!used.has(x.id)&&x.t==t);if(o){used.add(o.id);return{id:o.id,t}}return null}),left=old.filter(x=>!used.has(x.id));return res.map((r,i)=>r||{id:(left.shift()||{id:uid()}).id,t:ln[i]})};
 function doSave(after){
@@ -396,7 +429,11 @@ function applyTheme(){
 const mqD=matchMedia('(prefers-color-scheme: dark)');
 function themeSwitch(fn){const h=document.documentElement;h.classList.add('nt');fn();void h.offsetHeight;requestAnimationFrame(()=>requestAnimationFrame(()=>setTimeout(()=>h.classList.remove('nt'),80)))}
 if(mqD.addEventListener)mqD.addEventListener('change',()=>{if(S.theme=='system')themeSwitch(applyTheme)});
-A.thm=d=>{if(!['system','light','dark'].includes(d.k)||S.theme==d.k)return;themeSwitch(()=>{S.theme=d.k;applyTheme();document.querySelectorAll('.thp>div').forEach(e=>e.classList.toggle('on',e.dataset.k==d.k))});save()};
+A.thm=({k})=>{
+  if(!['system','light','dark'].includes(k)||S.theme===k)return;
+  S.theme=k;
+  render();
+};
 A.rmt=()=>{S.remOff=!S.remOff;render()};
 A.rt=d=>{const u=d.k=='UZS';form('Курс',[{k:'v',t:'number',l:u?'Сколько сум в 1 рубле':'Сколько рублей стоит 1 '+(d.k=='USD'?'доллар':'евро'),v:S.rates[d.k]?(u?Math.round(1/S.rates[d.k]*100)/100:S.rates[d.k]):''}],v=>{const n=num(v.v);if(!(n>0))return'Введите число больше нуля';S.rates[d.k]=u?1/n:n})};
 A.art=()=>{S.autoOff=!S.autoOff;render();if(!S.autoOff)updRates(true)};
@@ -404,20 +441,19 @@ A.rnow=async()=>{toast('Обновляю курс…');const ok=await updRates(t
 A.nop=()=>{};
 let RA=false;
 A.bdy=()=>{S.buddyOff=!S.buddyOff;render();if(!S.buddyOff)toast('Помощник включён')};
-A.rall=()=>{RA=false;modal(`<h3>Сбросить всё?</h3><small>Будут удалены все данные на этом устройстве: задачи, цикл, видео, тренировки, деньги, стрики, фото и настройки. Вернуть их можно только из файла копии.</small><div class="row" style="margin:14px 0 8px"><button class="b gh" style="flex:1" data-a="expNow">Сначала сохранить файл</button></div><div class="err" id="er"></div><div class="row"><button class="b red" style="flex:1" id="rallb" data-a="rallok">Удалить всё</button><button class="b gh" style="flex:1" data-a="close">Отмена</button></div>`)};
+A.rall=()=>{RA=false;modal(`<h3>Сбросить всё?</h3><small>Будут удалены все данные на этом устройстве: задачи, цикл, тренировки, деньги, стрики, фото и настройки. Вернуть их можно только из файла копии.</small><div class="row" style="margin:14px 0 8px"><button class="b gh" style="flex:1" data-a="expNow">Сначала сохранить файл</button></div><div class="err" id="er"></div><div class="row"><button class="b red" style="flex:1" id="rallb" data-a="rallok">Удалить всё</button><button class="b gh" style="flex:1" data-a="close">Отмена</button></div>`)};
 A.rallok=()=>{if(!RA){RA=true;$('#er').textContent='Нажмите ещё раз, чтобы удалить всё без возможности вернуть.';$('#rallb').textContent='Точно удалить';return}
   RESETTING=true;clearTimeout(svT);try{['rd2','rd2_backup','rd2_corrupt'].forEach(k=>localStorage.removeItem(k));localStorage.setItem('rd2_nomig','1')}catch(e){}
-  try{indexedDB.deleteDatabase(videoDB)}catch{}
   location.reload()};
-A.wn=()=>modal(`<h3>Что нового · ${VER}</h3><div class="wnl"><b>RD 2.0</b><br>Статистика дня, графики веса и самочувствия, программы тренировок и видео в разделе «Тело». Выбери главный стрик для обводки профиля.</div><div class="row" style="margin-top:14px"><button class="b gh" style="flex:1" data-a="wnClose">Закрыть</button></div>`);A.wnSet=()=>{close();tab=5;render();$('#v').scrollTop=0};A.wnClose=()=>{close();setTimeout(checkRemind,400)};
+A.wn=()=>modal(`<h3>Что нового · ${VER}</h3><div class="wnl"><b>RD 2.0.1</b><br>Сворачивай задачи на главной и переключай вкладки движением пальца.</div><div class="row" style="margin-top:14px"><button class="b gh" style="flex:1" data-a="wnClose">Закрыть</button></div>`);A.wnSet=()=>{close();tab=5;render();$('#v').scrollTop=0};A.wnClose=()=>{close();setTimeout(checkRemind,400)};
 
 function buildExp(){return JSON.stringify({app:'RD',ver:VER,at:new Date().toISOString(),data:S})}
-A.exp=()=>{EXP=buildExp();modal(`<h3>экспорт данных</h3><small>Размер: ${Math.round(EXP.length/102.4)/10} КБ. Видео в копию не входят.</small><div class="row" style="margin:12px 0;flex-wrap:wrap"><button class="b" data-a="dl">Сохранить файл</button><button class="b gh" data-a="cp">Скопировать</button><button class="b gh" data-a="shr">Поделиться</button></div><div class="err" id="er"></div><button class="b gh" data-a="close" style="width:100%">Закрыть</button>`)};
+A.exp=()=>{EXP=buildExp();modal(`<h3>экспорт данных</h3><small>Размер: ${Math.round(EXP.length/102.4)/10} КБ.</small><div class="row" style="margin:12px 0;flex-wrap:wrap"><button class="b" data-a="dl">Сохранить файл</button><button class="b gh" data-a="cp">Скопировать</button><button class="b gh" data-a="shr">Поделиться</button></div><div class="err" id="er"></div><button class="b gh" data-a="close" style="width:100%">Закрыть</button>`)};
 A.expNow=()=>{EXP=buildExp();A.dl()};
 A.cp=async()=>{S.lastExp=T();save();try{await navigator.clipboard.writeText(EXP);toast('Данные скопированы')}catch(e){const t=document.createElement('textarea');t.value=EXP;document.body.appendChild(t);t.select();try{document.execCommand('copy');toast('Данные скопированы')}catch(x){$('#er').textContent='Не удалось скопировать. Используйте «Поделиться».'}t.remove()}};
 A.shr=async()=>{try{if(navigator.share){await navigator.share({title:'RD -- данные',text:EXP});S.lastExp=T();save()}else $('#er').textContent='Поделиться недоступно. Используйте «Скопировать».'}catch(e){}};
 A.dl=async()=>{const name='rd-backup-'+T()+'.json';try{const fl=new File([EXP],name,{type:'application/json'});if(navigator.canShare&&navigator.canShare({files:[fl]})){await navigator.share({files:[fl]});S.lastExp=T();save();toast('Копия сохранена');return}}catch(e){if(e&&e.name=='AbortError')return}const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([EXP],{type:'application/json'}));a.download=name;document.body.appendChild(a);a.click();a.remove();S.lastExp=T();save();toast('Файл сохранён')};
-A.imp=()=>{impArm=false;modal(`<h3>импорт данных</h3><small>Текущие данные будут заменены. Видео хранятся отдельно.</small><label class="b" style="display:block;text-align:center;margin:12px 0 6px">Выбрать файл<input type="file" id="impf" accept=".json,application/json,text/plain" hidden></label><small id="impi" style="display:block;min-height:18px"></small><textarea id="imp" rows="5" ></textarea><div class="err" id="er"></div><div class="row"><button class="b" data-a="impok">Импортировать</button><button class="b gh" data-a="close">Отмена</button></div>`)};
+A.imp=()=>{impArm=false;modal(`<h3>импорт данных</h3><small>Текущие данные будут заменены.</small><label class="b" style="display:block;text-align:center;margin:12px 0 6px">Выбрать файл<input type="file" id="impf" accept=".json,application/json,text/plain" hidden></label><small id="impi" style="display:block;min-height:18px"></small><textarea id="imp" rows="5" ></textarea><div class="err" id="er"></div><div class="row"><button class="b" data-a="impok">Импортировать</button><button class="b gh" data-a="close">Отмена</button></div>`)};
 A.impok=()=>{
   let o;
   try{o=JSON.parse($('#imp').value.trim());if(o&&o.data&&o.app=='RD')o=o.data}catch(e){return $('#er').textContent='Не удалось прочитать данные: проверьте, что скопировано полностью'}

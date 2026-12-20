@@ -1,5 +1,5 @@
 const prefix='rd-shell:'+self.registration.scope+':';
-const version=prefix+'2.0.0-5';
+const version=prefix+'2.0.1-1';
 const files=['Archivo.ttf','index.html','app.js','dashboard.js','money.js','training.js','start.js','style.css','manifest.webmanifest','rd-mark.jpg','rd-icon-180.png','rd-icon-192.png','rd-icon-512.png'];
 self.addEventListener('install',event=>event.waitUntil((async()=>{
   const cache=await caches.open(version);

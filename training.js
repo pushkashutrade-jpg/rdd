@@ -1,5 +1,5 @@
 'use strict';
-let trainingTab='overview',period=14,clips=[],playingURL;
+let trainingTab='overview',period=14;
 function trend(key,title,unit){
   const dates=daysTo(sel,period),points=[];
   dates.forEach((d,i)=>{
@@ -34,9 +34,8 @@ A.measure=({d=sel})=>{
 };
 A.span=d=>{period=+d.n;render()};
 function body(){
-  const tabs=[['overview','Сводка'],['plans','Тренировки'],['video','Видео']];
+  const tabs=[['overview','Сводка'],['plans','Тренировки']];
   const nav=screenHead('Тело')+`<div class="seg">${tabs.map(([k,l])=>`<div data-a="training" data-k="${k}" class="${trainingTab===k?'on':''}">${l}</div>`).join('')}</div>`;
-  if(trainingTab==='video')return nav+videoList();
   if(trainingTab==='plans')return nav+plans();
   const b=bodyState(sel),month=pd(sel),stat=monthStat(month.getFullYear(),month.getMonth());
   const week=daysTo(add(mon(sel),6),7).map(workoutStats);
@@ -49,7 +48,7 @@ function body(){
   ${trend('weight','Вес',' кг')}${trend('mood','Самочувствие','/5')}`;
 }
 A.library=()=>A.training({k:'plans'});
-A.training=({k})=>{tab=2;trainingTab=k;render();if(k==='video')refreshVideos()};
+A.training=({k})=>{tab=2;trainingTab=k;render();};
 function plans(){
   return `<div class="row sp"><button class="link" data-a="today">${dateLabel(sel)}</button><button class="b sm" data-a="program">+ Программа</button></div>
   ${S.programs.map(p=>{
@@ -97,47 +96,4 @@ A.saveProgram=({i})=>{
     Object.assign(p,{name,items});
   }else S.programs.push({id:uid(),name,items});
   close();render();
-};
-const videoDB='rd-training-'+location.pathname.replace(/index\.html$/,'');
-function videoRequest(method,...args){
-  return new Promise((resolve,reject)=>{
-    const open=indexedDB.open(videoDB,1);
-    open.onupgradeneeded=()=>open.result.createObjectStore('lessons');
-    open.onerror=()=>reject(open.error);
-    open.onsuccess=()=>{
-      const db=open.result;
-      db.onversionchange=()=>db.close();
-      const tx=db.transaction('lessons',method.startsWith('get')?'readonly':'readwrite');
-      const request=tx.objectStore('lessons')[method](...args);
-      tx.oncomplete=()=>{db.close();resolve(request.result)};
-      tx.onabort=()=>{db.close();reject(tx.error)};
-    };
-  });
-}
-async function refreshVideos(){
-  try{clips=await videoRequest('getAllKeys');if(tab===2&&trainingTab==='video')render()}
-  catch{toast('Хранилище видео недоступно')}
-}
-function videoList(){
-  return `<label class="b full">+ Видео из галереи<input id="lesson" type="file" accept="video/*" hidden></label>
-  <p class="mu">Видео хранятся на этом устройстве отдельно от JSON-копии. Сохрани оригиналы в галерее.</p>
-  ${clips.map((name,i)=>`<div class="c row"><button class="link tt" data-a="playLesson" data-i="${i}">▷ ${esc(name.slice(14))}</button><button class="link" data-a="deleteLesson" data-i="${i}">Удалить</button></div>`).join('')}`;
-}
-document.addEventListener('change',async e=>{
-  if(e.target.id!=='lesson')return;
-  const file=e.target.files[0];if(!file)return;
-  try{await videoRequest('put',file,Date.now()+'-'+file.name);await refreshVideos()}
-  catch{toast('Не удалось сохранить видео. Проверь свободное место')}
-});
-A.playLesson=async({i})=>{
-  try{
-    const file=await videoRequest('get',clips[i]);
-    playingURL=URL.createObjectURL(file);
-    modal('<video controls playsinline style="width:100%;max-height:65vh"></video><button class="b gh full" data-a="close">Закрыть</button>');
-    const player=$('#md video');player.onerror=()=>toast('Нужен формат, поддерживаемый браузером');player.src=playingURL;
-  }catch{toast('Видео недоступно')}
-};
-A.deleteLesson=async({i})=>{
-  if(!confirm('Удалить видео из RD?'))return;
-  try{await videoRequest('delete',clips[i]);await refreshVideos()}catch{toast('Не удалось удалить видео')}
 };

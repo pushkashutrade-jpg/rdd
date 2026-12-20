@@ -12,12 +12,21 @@ function home(){
   return `<header class="row sp"><div class="brand"><img src="rd-mark.jpg" alt="RD"></div>
   <div class="row"><button id="pb" class="ib" data-a="prof" aria-label="Профиль">${portrait(34)}</button><button class="ib w" data-a="set" aria-label="Настройки">${svg(GEAR)}</button></div></header>
   <section class="c"><div class="row sp"><b>${dateLabel(sel)}</b><button class="link" data-a="today">Сегодня</button></div>${strip()}</section>
-<div class="c gauge" style="--p:${gp}" data-p="${p}"><div class="row" style="gap:10px"><span class="gico">${svg(SUN,16)}</span><small>шкала дня</small></div>
+<div class="c gauge" style="--p:${p}" data-p="${p}"><div class="row" style="gap:10px"><span class="gico">${svg(SUN,16)}</span><small>шкала дня</small></div>
   <div class="row sp" style="margin-top:14px;align-items:flex-end"><div><div class="gt" style="margin:0;font-size:clamp(18px,5.6vw,24px)">${DF[wd(sel)].toLowerCase()}<br>${dt.getDate()} ${MG[dt.getMonth()]}</div><small>${dt.getFullYear()}</small></div><div style="text-align:right"><span class="hero" style="font-size:clamp(32px,11vw,48px)">${x}/${y}</span><br><small>задач выполнено</small></div></div>
   <div class="gb"><div class="gf"></div><i class="gk" style="left:${g}%"></i><div class="gth"></div></div>
   <div class="gl" style="gap:4px"><small>вчера ${pc(add(sel,-1))}%</small><small class="mid" style="position:static;transform:none;margin-inline:auto">цель ${g}%</small><b>${p}%</b></div></div>
-  <div class="c"><div class="row sp"><h3>Задачи</h3><button class="b gh sm" data-a="ta">+ Задача</button></div>${tasks(sel,false)}
-  <button class="link" data-a="cycleEdit">Настроить цикл ›</button></div>
+  <section class="c daily-tasks">
+    <div class="row sp">
+      <button class="task-toggle row" data-a="tt" aria-expanded="${!S.hideT}" aria-controls="daily-list">
+        Задачи <small>${x}/${y}</small><span class="chev ${S.hideT?'':'up'}">${svg(CHEV,18)}</span>
+      </button>
+      <button class="b gh sm" data-a="ta">+ Задача</button>
+    </div>
+    <div id="daily-list" ${S.hideT?'inert aria-hidden="true"':''}><div>${tasks(sel,false)}
+      <button class="link" data-a="cycleEdit">Настроить цикл ›</button>
+    </div></div>
+  </section>
   <section class="c"><div class="row sp"><h3>Последние 7 дней</h3><small>по ${dateLabel(end)}</small></div>
   <div class="stats">${metric('Готово',count)}${metric('Выполнение',rangeS(days[0],7)+'%')}${metric('Все задачи',perfect+'/7 дн.')}</div>
   ${bars(days.map(pc),days.map(d=>DN[wd(d)]),84)}
