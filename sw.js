@@ -1,6 +1,6 @@
 const prefix='rd-shell:'+self.registration.scope+':';
-const version=prefix+'2.0.1-2';
-const files=['Archivo.ttf','index.html','app.js','dashboard.js','money.js','training.js','start.js','style.css','manifest.webmanifest','rd-mark.jpg','rd-icon-180.png','rd-icon-192.png','rd-icon-512.png'];
+const version=prefix+'2.0.2';
+const files=['Archivo.ttf','index.html','app.js','dashboard.js','money.js','training.js','start.js','style.css','manifest.webmanifest','rd-silver.jpg','apple-touch-icon-202.png','rd-silver-192.png','rd-silver-512.png'];
 self.addEventListener('install',event=>event.waitUntil((async()=>{
   const cache=await caches.open(version);
   await cache.addAll(files.map(path=>new Request(new URL(path,self.registration.scope),{cache:'reload'})));
