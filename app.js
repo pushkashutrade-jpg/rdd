@@ -1,6 +1,6 @@
 'use strict';
 /* ========== JS ========== */
-const VER='2.0.0',VER_DATE='20.12.2026';
+const VER='2.0.1',VER_DATE='20.12.2026';
 const $=s=>document.querySelector(s);
 const DN=['Пн','Вт','Ср','Чт','Пт','Сб','Вс'],DL=['П','В','С','Ч','П','С','В'];
 const DF=['Понедельник','Вторник','Среда','Четверг','Пятница','Суббота','Воскресенье'];
@@ -135,7 +135,7 @@ let svT=0,saveWarned=false,RESETTING=false;
 function flush(){if(RESETTING)return;clearTimeout(svT);svT=0;try{localStorage.setItem('rd2',JSON.stringify(S))}catch(e){if(!saveWarned){saveWarned=true;toast('Не удалось сохранить данные. Сделайте экспорт.')}}}
 function save(){if(!svT)svT=setTimeout(flush,300)}
 
-let tab=0,sel=T(),per='m',dir=0,F=null,HL=60,ps=0,ck='d',DR={},PEND=null,AFTER=null,calOpen=false,lastTab=-1,lpF=false,lpT=0,LT=0,EXP='',impArm=false;
+let tab=0,sel=T(),per='m',dir=0,F=null,HL=60,ps=0,ck='d',DR={},PEND=null,AFTER=null,calOpen=false,lastTab=-1,lpF=false,lpT=0,LT=0,EXP='',impArm=false,MDT=0;
 
 const CS={RUB:'₽',USD:'$',EUR:'€',UZS:'сум'};
 const alloc=(a,cs)=>{const o={};let s=0;cs.forEach(c=>{o[c.id]=Math.floor(a*c.p)/100;s+=o[c.id]});o.sav=+((o.sav||0)+a-s).toFixed(2);return o};
@@ -180,9 +180,14 @@ const bars=(v,l,h=70)=>`<svg viewBox="0 0 ${v.length*40} ${h+18}" width="100%">$
 const line=v=>{const mx=Math.max(...v,1),mn=Math.min(...v,0),r=mx-mn||1,pts=v.map((x,i)=>`${i*(280/(v.length-1))},${60-(x-mn)/r*54}`).join(' ');return`<svg viewBox="0 0 280 64" width="100%"><polyline points="${pts}" fill="none" stroke="var(--inv)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/></svg>`};
 const prog=p=>`<div class="bar"><i style="width:${Math.max(0,Math.min(p,100))}%"></i></div>`;
 function toast(m){const t=$('#ts');t.textContent=m;t.className='on';clearTimeout(toast.h);toast.h=setTimeout(()=>{t.className=''},2400)}
-function modal(h){const m=$('#md');m.innerHTML=`<div class="sh">${h}</div>`;m.classList.add('open')}
+function modal(h){const m=$('#md');m.innerHTML=`<div class="sh">${h}</div>`;MDT=Date.now();m.classList.add('open')}
 function close(){
-  $('#md').classList.remove('open');F=null}
+  const m=$('#md'),ae=document.activeElement;
+  /* снять фокус с поля в закрываемой шторке, иначе на iOS клавиатура и сдвиг экрана остаются */
+  if(ae&&ae!==document.body&&m.contains(ae))ae.blur();
+  m.classList.remove('open');F=null;
+  if(typeof resetViewport=='function')resetViewport();
+}
 const modalOpen=()=>$('#md').classList.contains('open');
 function form(t,f,ok,del){
   F={f,ok,del};
@@ -445,7 +450,7 @@ A.rall=()=>{RA=false;modal(`<h3>Сбросить всё?</h3><small>Будут �
 A.rallok=()=>{if(!RA){RA=true;$('#er').textContent='Нажмите ещё раз, чтобы удалить всё без возможности вернуть.';$('#rallb').textContent='Точно удалить';return}
   RESETTING=true;clearTimeout(svT);try{['rd2','rd2_backup','rd2_corrupt'].forEach(k=>localStorage.removeItem(k));localStorage.setItem('rd2_nomig','1')}catch(e){}
   location.reload()};
-A.wn=()=>modal(`<h3>Что нового · ${VER}</h3><div class="wnl"><b>RD 2.0.0</b><br>Сворачивай задачи на главной и переключай вкладки движением пальца.</div><div class="row" style="margin-top:14px"><button class="b gh" style="flex:1" data-a="wnClose">Закрыть</button></div>`);A.wnSet=()=>{close();tab=5;render();$('#v').scrollTop=0};A.wnClose=()=>{close();setTimeout(checkRemind,400)};
+A.wn=()=>modal(`<h3>Что нового · ${VER}</h3><div class="wnl"><b>RD 2.0.1</b><br>Исправлен ввод текста на iPhone: клавиатура больше не закрывает окно и не ломает нижнее меню.<br><br><b>RD 2.0.0</b><br>Сворачивай задачи на главной и переключай вкладки движением пальца.</div><div class="row" style="margin-top:14px"><button class="b gh" style="flex:1" data-a="wnClose">Закрыть</button></div>`);A.wnSet=()=>{close();tab=5;render();$('#v').scrollTop=0};A.wnClose=()=>{close();setTimeout(checkRemind,400)};
 
 function buildExp(){return JSON.stringify({app:'RD',ver:VER,at:new Date().toISOString(),data:S})}
 A.exp=()=>{EXP=buildExp();modal(`<h3>экспорт данных</h3><small>Размер: ${Math.round(EXP.length/102.4)/10} КБ.</small><div class="row" style="margin:12px 0;flex-wrap:wrap"><button class="b" data-a="dl">Сохранить файл</button><button class="b gh" data-a="cp">Скопировать</button><button class="b gh" data-a="shr">Поделиться</button></div><div class="err" id="er"></div><button class="b gh" data-a="close" style="width:100%">Закрыть</button>`)};

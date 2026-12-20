@@ -1,24 +1,55 @@
 const textFields='textarea,input:not([type]),input:is([type=text],[type=number],[type=search],[type=email],[type=tel],[type=url],[type=password])';
-// Keep focus inside the actual user gesture so iOS can open its keyboard.
-function focusField(field){
-  if(field && !field.disabled && !field.readOnly && field.isConnected)field.focus();
+/* ===== ввод текста и клавиатура iOS =====
+   Раньше фокус ставился вручную в touchend. Из-за этого iOS двигал экран под пальцем,
+   «призрачный» click попадал в подложку шторки (#md data-a=close) и окно закрывалось,
+   а нижнее меню оставалось сдвинутым. Теперь поля фокусируются нативно,
+   а положение шторки считается по visualViewport. */
+const root=document.documentElement,vv=window.visualViewport;
+let kbOn=false,vpT=0,mdDown=false;
+function fitViewport(){
+  if(vv){
+    root.style.setProperty('--vvh',vv.height+'px');
+    root.style.setProperty('--vvt',vv.offsetTop+'px');
+    kbOn=innerHeight-vv.height>120;
+    root.classList.toggle('kb',kbOn);
+  }
 }
-let fieldTap=null;
-document.addEventListener('touchstart',e=>{
-  const field=e.target.closest(textFields);
-  const t=e.touches[0];
-  fieldTap=field && e.touches.length===1 ? {field,x:t.clientX,y:t.clientY}:null;
-},{passive:true});
-document.addEventListener('touchcancel',()=>{fieldTap=null},{passive:true});
-document.addEventListener('touchend',e=>{
-  const tap=fieldTap,t=e.changedTouches[0];
-  fieldTap=null;
-  if(tap && t && Math.hypot(t.clientX-tap.x,t.clientY-tap.y)<9 && document.activeElement!==tap.field)focusField(tap.field);
-},{passive:true});
+function fieldFocused(){const a=document.activeElement;return !!(a&&a.matches&&a.matches('input,textarea,select'))}
+/* вернуть страницу на место после закрытия клавиатуры */
+function resetViewport(){
+  clearTimeout(vpT);
+  vpT=setTimeout(()=>{
+    if(fieldFocused())return;
+    fitViewport();
+    if(scrollX||scrollY||(vv&&vv.offsetTop))scrollTo(0,0);
+    if($('#nv').firstChild)navBub(tab<5?tab:-1,true);
+  },80);
+}
+function focusField(field){
+  if(field && !field.disabled && !field.readOnly && field.isConnected){
+    try{field.focus({preventScroll:true})}catch(e){field.focus()}
+  }
+}
+if(vv){
+  vv.addEventListener('resize',()=>{fitViewport();if(!kbOn)resetViewport()});
+  vv.addEventListener('scroll',fitViewport);
+}
+document.addEventListener('focusin',e=>{
+  fitViewport();
+  const f=e.target,sh=f.closest&&f.closest('.sh');
+  if(sh)setTimeout(()=>{if(document.activeElement===f)f.scrollIntoView({block:'nearest',behavior:'smooth'})},320);
+});
+document.addEventListener('focusout',()=>{setTimeout(()=>{if(!fieldFocused())resetViewport()},60)});
+document.addEventListener('pointerdown',e=>{mdDown=e.target.id==='md'},true);
 document.addEventListener('click',e=>{
   if(e.target.closest('input,textarea,select,option'))return;
   const el=e.target.closest('[data-a]');if(!el)return;
-  if(el.id=='md'&&e.target!==el)return;
+  if(el.id=='md'){
+    if(e.target!==el)return;
+    /* закрывать по подложке только если и нажатие началось на ней, и поле не в фокусе */
+    if(!mdDown||Date.now()-MDT<500)return;
+    if(fieldFocused()){document.activeElement.blur();return}
+  }
   const previous=$('#md .sh');
   const f=A[el.dataset.a];if(f)f(el.dataset,el,e);
   const sheet=$('#md.open .sh');
@@ -27,7 +58,14 @@ document.addEventListener('click',e=>{
     if(first?.matches(textFields))focusField(first);
   }
 });
-document.addEventListener('keydown',e=>{if(e.key=='Enter'&&F&&e.target.tagName=='INPUT'&&e.target.type!='file'){e.preventDefault();A.ok()}});
+document.addEventListener('keydown',e=>{
+  if(e.key!='Enter'||!F||e.target.tagName!='INPUT'||e.target.type=='file')return;
+  e.preventDefault();
+  /* Enter в «Названии» переходит к «Описанию», а не сохраняет форму */
+  const sh=e.target.closest('.sh'),all=sh?[...sh.querySelectorAll(textFields)]:[],i=all.indexOf(e.target);
+  if(i>=0&&i<all.length-1){focusField(all[i+1]);return}
+  e.target.blur();A.ok();
+});
 document.addEventListener('pointerdown',()=>{LT=Date.now()},{passive:true});
 document.addEventListener('pointerdown',e=>{if(e.target.closest('#pb')){lpF=false;clearTimeout(lpT);lpT=setTimeout(()=>{lpF=true;avModal()},550)}});
 ['pointerup','pointercancel','touchmove','scroll'].forEach(n=>document.addEventListener(n,()=>clearTimeout(lpT),true));
@@ -111,8 +149,11 @@ function positionSelectors(){
     if(!item||slide?.track===track)return;
     moveHighlight(track,item);
     if(track.matches('.chips')&&track.scrollWidth>track.clientWidth){
-      const x=item.offsetLeft-(track.clientWidth-item.offsetWidth)/2;
-      track.scrollTo({left:x,behavior:NB.rm?'instant':'smooth'});
+      const l=item.offsetLeft,r=l+item.offsetWidth;
+      if(l<track.scrollLeft+8||r>track.scrollLeft+track.clientWidth-8){
+        const x=l-(track.clientWidth-item.offsetWidth)/2;
+        track.scrollTo({left:x,behavior:NB.rm?'instant':'smooth'});
+      }
     }
   });
 }

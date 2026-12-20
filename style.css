@@ -203,9 +203,9 @@ svg rect.bar-r{fill:var(--inv)}
 .peek>svg{width:34px;height:auto}
 .peek>img{width:34px;height:34px;border-radius:50%;object-fit:cover;display:block}
 
-#md{position:fixed;left:0;top:0;right:0;bottom:0;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;z-index:50;visibility:hidden;opacity:0;transition:opacity .22s,visibility 0s .22s}
+#md{position:fixed;left:0;right:0;top:var(--vvt,0px);height:var(--vvh,100%);background:rgba(0,0,0,.45);display:flex;align-items:flex-end;z-index:50;visibility:hidden;opacity:0;transition:opacity .22s,visibility 0s .22s}
 #md.open{visibility:visible;opacity:1;transition:opacity .22s}
-.sh{background:var(--cd);width:100%;max-width:520px;margin:0 auto;border-radius:24px 24px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom,0px));max-height:85%;overflow:auto;overscroll-behavior:contain;animation:none}
+.sh{background:var(--cd);width:100%;max-width:520px;margin:0 auto;border-radius:24px 24px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom,0px));max-height:85%;-webkit-overflow-scrolling:touch;overflow:auto;overscroll-behavior:contain;animation:none}
 #ts{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 10px);transform:translate(-50%,-12px);background:var(--tx);color:var(--bg);padding:10px 16px;border-radius:20px;z-index:70;font-size:14px;opacity:0;transition:opacity .3s,transform .3s var(--ease);pointer-events:none;max-width:90%;text-align:center}
 #ts.on{opacity:1;transform:translate(-50%,0)}
 #buddy{position:fixed;right:-340px;bottom:calc(66px + env(safe-area-inset-bottom,0px)*.18);width:300px;background:var(--cd);border:1px solid var(--ln);border-radius:20px 0 0 20px;padding:16px;display:flex;gap:14px;align-items:flex-start;transition:right .45s var(--ease),opacity .3s;z-index:40;box-shadow:-10px 10px 30px rgba(0,0,0,.18);opacity:0;pointer-events:none}
@@ -401,3 +401,7 @@ svg rect.bar-r{animation:none!important;transition:y .32s var(--ease),height .32
 @media(max-width:355px){.streak-view .streak-summary{gap:12px!important;padding:16px!important}.streak-view .streak-summary button{min-width:0}.streak-view .g3{padding-inline:1px}}
 
 
+
+/* ===== RD 2.0.1: клавиатура iOS ===== */
+html.kb .sh{padding-bottom:18px;max-height:96%}
+body{position:fixed;inset:0;width:100%}
