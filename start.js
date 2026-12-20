@@ -1,14 +1,34 @@
+const textFields='textarea,input:not([type]),input:is([type=text],[type=number],[type=search],[type=email],[type=tel],[type=url],[type=password])';
+// Keep focus inside the actual user gesture so iOS can open its keyboard.
+function focusField(field){
+  if(field && !field.disabled && !field.readOnly && field.isConnected)field.focus();
+}
+let fieldTap=null;
+document.addEventListener('touchstart',e=>{
+  const field=e.target.closest(textFields);
+  const t=e.touches[0];
+  fieldTap=field && e.touches.length===1 ? {field,x:t.clientX,y:t.clientY}:null;
+},{passive:true});
+document.addEventListener('touchcancel',()=>{fieldTap=null},{passive:true});
+document.addEventListener('touchend',e=>{
+  const tap=fieldTap,t=e.changedTouches[0];
+  fieldTap=null;
+  if(tap && t && Math.hypot(t.clientX-tap.x,t.clientY-tap.y)<9 && document.activeElement!==tap.field)focusField(tap.field);
+},{passive:true});
 document.addEventListener('click',e=>{
+  if(e.target.closest('input,textarea,select,option'))return;
   const el=e.target.closest('[data-a]');if(!el)return;
   if(el.id=='md'&&e.target!==el)return;
+  const previous=$('#md .sh');
   const f=A[el.dataset.a];if(f)f(el.dataset,el,e);
+  const sheet=$('#md.open .sh');
+  if(sheet && sheet!==previous){
+    const first=sheet.querySelector('input:not([type=hidden]):not([type=file]),textarea,select');
+    if(first?.matches(textFields))focusField(first);
+  }
 });
 document.addEventListener('keydown',e=>{if(e.key=='Enter'&&F&&e.target.tagName=='INPUT'&&e.target.type!='file'){e.preventDefault();A.ok()}});
 document.addEventListener('pointerdown',()=>{LT=Date.now()},{passive:true});
-['gesturestart','gesturechange','gestureend'].forEach(n=>document.addEventListener(n,e=>e.preventDefault()));
-document.addEventListener('dblclick',e=>e.preventDefault());
-document.addEventListener('contextmenu',e=>{if(!e.target.closest('input,textarea'))e.preventDefault()});
-document.addEventListener('selectstart',e=>{if(!e.target.closest('input,textarea'))e.preventDefault()});
 document.addEventListener('pointerdown',e=>{if(e.target.closest('#pb')){lpF=false;clearTimeout(lpT);lpT=setTimeout(()=>{lpF=true;avModal()},550)}});
 ['pointerup','pointercancel','touchmove','scroll'].forEach(n=>document.addEventListener(n,()=>clearTimeout(lpT),true));
 document.addEventListener('input',e=>{

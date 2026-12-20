@@ -1,6 +1,6 @@
 'use strict';
 /* ========== JS ========== */
-const VER='2.0.1',VER_DATE='20.12.2026';
+const VER='2.0.0',VER_DATE='20.12.2026';
 const $=s=>document.querySelector(s);
 const DN=['Пн','Вт','Ср','Чт','Пт','Сб','Вс'],DL=['П','В','С','Ч','П','С','В'];
 const DF=['Понедельник','Вторник','Среда','Четверг','Пятница','Суббота','Воскресенье'];
@@ -445,7 +445,7 @@ A.rall=()=>{RA=false;modal(`<h3>Сбросить всё?</h3><small>Будут �
 A.rallok=()=>{if(!RA){RA=true;$('#er').textContent='Нажмите ещё раз, чтобы удалить всё без возможности вернуть.';$('#rallb').textContent='Точно удалить';return}
   RESETTING=true;clearTimeout(svT);try{['rd2','rd2_backup','rd2_corrupt'].forEach(k=>localStorage.removeItem(k));localStorage.setItem('rd2_nomig','1')}catch(e){}
   location.reload()};
-A.wn=()=>modal(`<h3>Что нового · ${VER}</h3><div class="wnl"><b>RD 2.0.1</b><br>Сворачивай задачи на главной и переключай вкладки движением пальца.</div><div class="row" style="margin-top:14px"><button class="b gh" style="flex:1" data-a="wnClose">Закрыть</button></div>`);A.wnSet=()=>{close();tab=5;render();$('#v').scrollTop=0};A.wnClose=()=>{close();setTimeout(checkRemind,400)};
+A.wn=()=>modal(`<h3>Что нового · ${VER}</h3><div class="wnl"><b>RD 2.0.0</b><br>Сворачивай задачи на главной и переключай вкладки движением пальца.</div><div class="row" style="margin-top:14px"><button class="b gh" style="flex:1" data-a="wnClose">Закрыть</button></div>`);A.wnSet=()=>{close();tab=5;render();$('#v').scrollTop=0};A.wnClose=()=>{close();setTimeout(checkRemind,400)};
 
 function buildExp(){return JSON.stringify({app:'RD',ver:VER,at:new Date().toISOString(),data:S})}
 A.exp=()=>{EXP=buildExp();modal(`<h3>экспорт данных</h3><small>Размер: ${Math.round(EXP.length/102.4)/10} КБ.</small><div class="row" style="margin:12px 0;flex-wrap:wrap"><button class="b" data-a="dl">Сохранить файл</button><button class="b gh" data-a="cp">Скопировать</button><button class="b gh" data-a="shr">Поделиться</button></div><div class="err" id="er"></div><button class="b gh" data-a="close" style="width:100%">Закрыть</button>`)};
@@ -478,7 +478,7 @@ async function updRates(force){
 }
 
 function checkRemind(){
-  if(S.remOff||modalOpen())return;
+  if(S.remOff||modalOpen()||document.activeElement?.matches('input,textarea,select'))return;
   const w=wd(T());if(w!=5&&w!=6)return;
   const key=mon(T());if(S.rem==key)return;
   if(S.lastExp&&S.lastExp>=add(key,5))return;
