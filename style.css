@@ -247,7 +247,7 @@ h2{font-size:21px;margin:6px 0;letter-spacing:-.03em}
 h3{font-size:17px}
 main{padding-bottom:38px}
 .brand{width:63px;height:40px;overflow:hidden;margin:0}
-.brand img{width:84px;height:82px;max-width:none;transform:translateX(-11px)}
+.brand img{width:98px;height:96px;max-width:none;flex:none;transform:translateX(-16px)}
 .focus{background:linear-gradient(120deg,var(--s1),var(--cd));border:1px solid var(--ln);padding:22px}
 .amount{font-size:clamp(28px,9vw,44px);line-height:1.13;font-weight:800;letter-spacing:-.045em;margin:8px 0;overflow-wrap:anywhere}
 .dial{display:grid;place-items:center;flex:none;width:92px;height:92px;background:conic-gradient(var(--inv) var(--pct),var(--s3) 0);border-radius:50%;animation:pop .42s}
