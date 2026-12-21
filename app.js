@@ -78,6 +78,7 @@ function fixS(o){
   o.body=OB(o.body);
   o.logs=OB(o.logs);
   o.programs=AR(o.programs).filter(p=>/^[a-z0-9]+$/i.test(p.id)&&Array.isArray(p.items)&&p.items.every(e=>e&&Number.isInteger(e.sets)&&e.sets>0&&e.sets<=50));
+  o.diaryIds=[...new Set([...(Array.isArray(o.diaryIds)?o.diaryIds.filter(id=>typeof id==="string"):[]),...o.programs.map(p=>p.id)])];
   o.g=OB(o.g);o.g.b=+o.g.b>=1&&+o.g.b<=100?Math.round(+o.g.b):80;o.g.s=+o.g.s>=1?Math.round(+o.g.s):30;
   o.daily=TASKS(o.daily);
   o.once=OB(o.once);Object.keys(o.once).forEach(k=>{o.once[k]=TASKS(o.once[k])});
@@ -135,7 +136,7 @@ let svT=0,saveWarned=false,RESETTING=false;
 function flush(){if(RESETTING)return;clearTimeout(svT);svT=0;try{localStorage.setItem('rd2',JSON.stringify(S))}catch(e){if(!saveWarned){saveWarned=true;toast('Не удалось сохранить данные. Сделайте экспорт.')}}}
 function save(){if(!svT)svT=setTimeout(flush,300)}
 
-let tab=0,sel=T(),per='m',dir=0,F=null,HL=60,ps=0,ck='d',DR={},PEND=null,AFTER=null,calOpen=false,lastTab=-1,lpF=false,lpT=0,LT=0,EXP='',impArm=false,MDT=0;
+let tab=0,sel=T(),per='m',dir=0,F=null,HL=60,ps=0,ck='d',DR={},PEND=null,AFTER=null,calOpen=false,lastTab=-1,lpT=0,LT=0,EXP='',impArm=false;
 
 const CS={RUB:'₽',USD:'$',EUR:'€',UZS:'сум'};
 const alloc=(a,cs)=>{const o={};let s=0;cs.forEach(c=>{o[c.id]=Math.floor(a*c.p)/100;s+=o[c.id]});o.sav=+((o.sav||0)+a-s).toFixed(2);return o};
@@ -163,7 +164,9 @@ const negOK=()=>S.cards.every(c=>bal(c.id)>=-0.001);
 const col=i=>['#3a3a3a','#585858','#2a2a2a','#6e6e6e','#444','#858585','#222'][i%7];
 function savMonthly(){const from=add(T(),-90);let s=0;S.tx.forEach(t=>{if(t.date<from)return;if(t.k=='in')s+=t.al.sav||0;else if(t.k=='tr'){if(t.to=='sav')s+=t.a;if(t.c=='sav')s-=t.a}});return s/3}
 
-const dayItems=d=>[...S.plan[wd(d)],...S.wplan[wd(d)],...S.daily,...S.wdaily,...(S.once[d]||[])];
+// Retain older diary links for backup only.
+const dayExtras=d=>(S.once[d]||[]).filter(t=>!t.w||!S.diaryIds.includes(t.id));
+const dayItems=d=>[...S.plan[wd(d)],...S.wplan[wd(d)],...S.daily,...S.wdaily,...dayExtras(d)];
 const dayS=d=>{const ids=dayItems(d).map(t=>t.id),dn=(S.done[d]||[]).filter(i=>ids.includes(i)).length;return[dn,ids.length]};
 const pc=d=>{const r=dayS(d);return r[1]?Math.round(r[0]/r[1]*100):0};
 const rangeS=(a,n)=>{let x=0,y=0;for(let i=0;i<n;i++){const d=add(a,i);if(d>T())break;const[p,q]=dayS(d);x+=p;y+=q}return y?Math.round(x/y*100):0};
@@ -180,7 +183,7 @@ const bars=(v,l,h=70)=>`<svg viewBox="0 0 ${v.length*40} ${h+18}" width="100%">$
 const line=v=>{const mx=Math.max(...v,1),mn=Math.min(...v,0),r=mx-mn||1,pts=v.map((x,i)=>`${i*(280/(v.length-1))},${60-(x-mn)/r*54}`).join(' ');return`<svg viewBox="0 0 280 64" width="100%"><polyline points="${pts}" fill="none" stroke="var(--inv)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/></svg>`};
 const prog=p=>`<div class="bar"><i style="width:${Math.max(0,Math.min(p,100))}%"></i></div>`;
 function toast(m){const t=$('#ts');t.textContent=m;t.className='on';clearTimeout(toast.h);toast.h=setTimeout(()=>{t.className=''},2400)}
-function modal(h){const m=$('#md');m.innerHTML=`<div class="sh">${h}</div>`;MDT=Date.now();m.classList.add('open')}
+function modal(h){const m=$('#md');m.innerHTML=`<div class="sh">${h}</div>`;m.classList.add('open')}
 function close(){
   const m=$('#md'),ae=document.activeElement;
   /* снять фокус с поля в закрываемой шторке, иначе на iOS клавиатура и сдвиг экрана остаются */
@@ -205,18 +208,18 @@ function strip(){
   return`<div class="strip ${dir?'swp':''}" style="--x:${dir*30}px"><button data-a="wk" data-n="-7" aria-label="Предыдущая неделя">‹</button>${DL.map((n,i)=>{const d=add(m,i),r=dayS(d);return`<div class="day ${d==sel?'on':''} ${d==td?'td':''}" data-a="sel" data-d="${d}"><i class="${r[1]&&r[0]==r[1]?'ok':''}">${pd(d).getDate()}</i><span>${n}</span></div>`}).join('')}<button data-a="wk" data-n="7" aria-label="Следующая неделя">›</button></div>`;
 }
 function tasks(d,edit){
-  const sets=[[S.plan[wd(d)],0],[S.wplan[wd(d)],3],[S.daily,1],[S.wdaily,4],[S.once[d]||[],2]],dn=S.done[d]||[];
+  const sets=[[S.plan[wd(d)],0],[S.wplan[wd(d)],3],[S.daily,1],[S.wdaily,4],[dayExtras(d),2]],dn=S.done[d]||[];
   if(!sets.some(x=>x[0].length))return'<p class="mu">Нет задач на этот день</p>';
   const lab=(t,c)=>c==1?'каждый день':c==2?(t.w?'тренировка · только этот день':'только этот день'):c==3?'тренировка':c==4?'тренировка · каждый день':'';
   const taskRun=id=>{const today=T();let q=d<today?d:today,n=0;if(q===today&&!(S.done[q]||[]).includes(id))q=add(q,-1);while((S.done[q]||[]).includes(id)){n++;q=add(q,-1)}return n};
-  const row=(t,i,c)=>{const dd=dn.includes(t.id),l=lab(t,c),run=(c==1||c==4)&&d<=T()?taskRun(t.id):0;return`<div class="t ${dd?'dn':''}"><div class="ck ${dd?'on':''}" data-a="tg" data-i="${t.id}" role="checkbox" aria-checked="${dd}">${dd?'✓':''}</div><div class="tt" ${edit&&(c==0||c==2)?`data-a="${c==2?'te2':'te'}" data-i="${t.id}"`:''}>${esc(t.t)}${l?`<br><small>${l}</small>`:''}</div>${run?`<span class="row" style="gap:4px;white-space:nowrap" aria-label="Серия ${run} дней">${svg(FL,14)}<b>${run}</b></span>`:''}${edit&&c==0?`<button class="ib" data-a="mv" data-i="${i}" data-n="-1" aria-label="Выше">↑</button><button class="ib" data-a="mv" data-i="${i}" data-n="1" aria-label="Ниже">↓</button>`:''}</div>`};
+  const row=(t,i,c)=>{const dd=dn.includes(t.id),l=lab(t,c),run=(c==1||c==4)&&d<=T()?taskRun(t.id):0;return`<div class="t ${dd?'dn':''}"><div class="ck ${dd?'on':''}" tabindex="0" aria-label="${esc(t.t)}" data-a="tg" data-i="${t.id}" role="checkbox" aria-checked="${dd}">${dd?'✓':''}</div><div class="tt" ${edit&&(c==0||c==2)?`data-a="${c==2?'te2':'te'}" data-i="${t.id}"`:''}>${esc(t.t)}${l?`<br><small>${l}</small>`:''}</div>${run?`<span class="row" style="gap:4px;white-space:nowrap" aria-label="Серия ${run} дней">${svg(FL,14)}<b>${run}</b></span>`:''}${edit&&c==0?`<button class="ib" data-a="mv" data-i="${i}" data-n="-1" aria-label="Выше">↑</button><button class="ib" data-a="mv" data-i="${i}" data-n="1" aria-label="Ниже">↓</button>`:''}</div>`};
   return sets.map(([a,c])=>a.map((t,i)=>row(t,i,c)).join('')).join('');
 }
 const isWorkout=t=>!!(t&&t.w);
 function workouts(d){return dayItems(d).filter(isWorkout)}
 function workoutStats(d){const w=workouts(d),dn=S.done[d]||[];return[w.filter(t=>dn.includes(t.id)).length,w.length]}
 const missedW=d=>{if(S.mGoal||d>=T())return 0;const[a,b]=workoutStats(d);return b-a};
-function workoutRows(d){const w=workouts(d),dn=S.done[d]||[];if(!w.length)return'<p class="mu">На этот день тренировка не запланирована</p>';return w.map(t=>{const ok=dn.includes(t.id),miss=!ok&&d<T()&&!S.mGoal;return`<div class="t ${ok?'dn':''}"><div class="ck ${ok?'on':''}" data-a="tg" data-i="${t.id}" role="checkbox" aria-checked="${ok}">${ok?'✓':''}</div><div class="tt">${esc(t.t)}</div><small ${miss?'style="color:var(--rd)"':''}>${ok?'выполнено':miss?'пропуск':d<T()&&S.mGoal?'отдых':'запланировано'}</small></div>`}).join('')}
+function workoutRows(d){const w=workouts(d),dn=S.done[d]||[];if(!w.length)return'<p class="mu">На этот день тренировка не запланирована</p>';return w.map(t=>{const ok=dn.includes(t.id),miss=!ok&&d<T()&&!S.mGoal;return`<div class="t ${ok?'dn':''}"><div class="ck ${ok?'on':''}" tabindex="0" aria-label="${esc(t.t)}" data-a="tg" data-i="${t.id}" role="checkbox" aria-checked="${ok}">${ok?'✓':''}</div><div class="tt">${esc(t.t)}</div><small ${miss?'style="color:var(--rd)"':''}>${ok?'выполнено':miss?'пропуск':d<T()&&S.mGoal?'отдых':'запланировано'}</small></div>`}).join('')}
 function plan(){return`<h1>План</h1>${bodyCal(1)}<div class="c"><div class="row sp"><h3 style="margin:0">${DF[wd(sel)]}</h3><button class="b" data-a="ta">+ Задача</button></div><div style="margin-top:6px">${tasks(sel,true)}</div></div>`}
 function monthGrid(){
   const d=pd(sel),y=d.getFullYear(),m=d.getMonth(),n=dim(y,m),off=(new Date(y,m,1).getDay()+6)%7,td=T();
@@ -391,7 +394,7 @@ A.sa=()=>form('Новый стрик',[{k:'n',l:'Название'},{k:'x',l:'О
 A.se=d=>{const s=S.st.find(x=>x.id==d.i);if(!s)return;form('Стрик',[{k:'n',l:'Название',v:s.n},{k:'x',l:'Описание',v:s.desc},{k:'s',t:'date',l:'Дата начала',v:s.s}],v=>{if(!v.n.trim())return'Введите название';s.n=v.n.trim();s.desc=v.x;s.s=v.s||s.s},1);F.del=()=>{S.st=S.st.filter(x=>x!=s);if(S.mainSt==s.id)S.mainSt=''}};
 
 A.ex=(d,el,event)=>{event.preventDefault();S.ex[d.i]=!S.ex[d.i];render()};
-A.prof=()=>{if(lpF){lpF=false;return}tab=6;ps=0;render();$('#v').scrollTop=0};
+A.prof=()=>{tab=6;ps=0;render();$('#v').scrollTop=0};
 A.set=()=>{tab=5;render();$('#v').scrollTop=0};
 A.ps=d=>{document.querySelectorAll('textarea[data-w]').forEach(t=>{DR[t.dataset.w]=t.value});ps=+d.p;render()};
 A.pc=d=>{
@@ -450,7 +453,7 @@ A.rall=()=>{RA=false;modal(`<h3>Сбросить всё?</h3><small>Будут �
 A.rallok=()=>{if(!RA){RA=true;$('#er').textContent='Нажмите ещё раз, чтобы удалить всё без возможности вернуть.';$('#rallb').textContent='Точно удалить';return}
   RESETTING=true;clearTimeout(svT);try{['rd2','rd2_backup','rd2_corrupt'].forEach(k=>localStorage.removeItem(k));localStorage.setItem('rd2_nomig','1')}catch(e){}
   location.reload()};
-A.wn=()=>modal(`<h3>Что нового · ${VER}</h3><div class="wnl"><b>RD 2.0.0</b><br>Показатели тела и цели можно менять кнопками − и +.<br>Сворачивай задачи на главной и переключай вкладки движением пальца.</div><div class="row" style="margin-top:14px"><button class="b gh" style="flex:1" data-a="wnClose">Закрыть</button></div>`);A.wnSet=()=>{close();tab=5;render();$('#v').scrollTop=0};A.wnClose=()=>{close();setTimeout(checkRemind,400)};
+A.wn=()=>modal(`<h3>Что нового · ${VER}</h3><div class="wnl"><b>RD 2.0.0</b><br>Дневник тренировок сворачивается и ведётся отдельно от плана дня. Показатели тела и цели можно менять кнопками − и +.<br>Сворачивай задачи на главной и переключай вкладки движением пальца.</div><div class="row" style="margin-top:14px"><button class="b gh" style="flex:1" data-a="wnClose">Закрыть</button></div>`);A.wnSet=()=>{close();tab=5;render();$('#v').scrollTop=0};A.wnClose=()=>{close();setTimeout(checkRemind,400)};
 
 function buildExp(){return JSON.stringify({app:'RD',ver:VER,at:new Date().toISOString(),data:S})}
 A.exp=()=>{EXP=buildExp();modal(`<h3>экспорт данных</h3><small>Размер: ${Math.round(EXP.length/102.4)/10} КБ.</small><div class="row" style="margin:12px 0;flex-wrap:wrap"><button class="b" data-a="dl">Сохранить файл</button><button class="b gh" data-a="cp">Скопировать</button><button class="b gh" data-a="shr">Поделиться</button></div><div class="err" id="er"></div><button class="b gh" data-a="close" style="width:100%">Закрыть</button>`)};
@@ -502,7 +505,7 @@ function say(key,title,text,mood,o){
   const d=T(),kk=key+':'+d;if(S.bk[kk])return false;
   if(S.bn.d!=d)S.bn={d,n:0};if(!o.ev&&S.bn.n>=BCAP)return false;
   Object.keys(S.bk).forEach(k=>{if(!k.endsWith(':'+d))delete S.bk[k]});
-  S.bk[kk]=1;if(!o.ev)S.bn.n++;save();paintBuddy(title,text,mood,o.act);return true;
+  S.bk[kk]=1;if(!o.ev)S.bn.n++;save();if(o.ev&&!o.act&&['first','half','all'].includes(key))toast(title);else paintBuddy(title,text,mood,o.act);return true;
 }
 A.buddyAct=()=>{const a=BACT;BACT=null;$('#buddy').classList.remove('on');if(a&&a.fn)a.fn()};
 A.closeBuddy=()=>{$('#buddy').classList.remove('on')};

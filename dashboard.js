@@ -32,7 +32,7 @@ function home(){
   ${bars(days.map(pc),days.map(d=>DN[wd(d)]),84)}
   <div class="row sp"><small>Неделя · цель ${S.g.b}%</small><b>${wkPct(end)}%</b></div>${prog(wkPct(end))}
   <div class="row sp"><small>За месяц</small><b>${moPct(end)}%</b></div>${prog(moPct(end))}</section>
-  <div class="g2"><button class="b gh" data-a="measure">Самочувствие</button><button class="b gh" data-a="library">Тренировки</button></div>`;
+  <div class="g2"><button class="b gh" data-a="measure">Самочувствие</button><button class="b gh" data-a="library">Дневник</button></div>`;
 }
 function mainSeries(){return S.st.find(s=>s.id==S.mainSt)||S.st[0]}
 function frame(n,size,inside){

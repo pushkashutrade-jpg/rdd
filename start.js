@@ -37,19 +37,55 @@ if(vv){
 document.addEventListener('focusin',e=>{
   fitViewport();
   const f=e.target,sh=f.closest&&f.closest('.sh');
-  if(sh)setTimeout(()=>{if(document.activeElement===f)f.scrollIntoView({block:'nearest',behavior:'smooth'})},320);
+  if(sh&&f.matches(textFields))setTimeout(()=>{if(document.activeElement===f)f.scrollIntoView({block:'nearest',behavior:'smooth'})},320);
 });
 document.addEventListener('focusout',()=>{setTimeout(()=>{if(!fieldFocused())resetViewport()},60)});
 document.addEventListener('pointerdown',e=>{mdDown=e.target.id==='md'},true);
+// A drag or long press owns only its own release. Never debounce the next tap.
+let press=null,ignoreRelease=false;
+function clearPress(){
+  if(press)press.el.removeAttribute('data-pressed');
+  press=null;
+}
+document.addEventListener('pointerdown',e=>{
+  if(!e.isPrimary){ignoreRelease=true;clearPress();endCount();clearTimeout(lpT);return}
+  clearPress();ignoreRelease=false;
+  if(e.button!==0||e.target.closest('input,textarea,select,label'))return;
+  const el=e.target.closest('[data-a],button,.t,summary');
+  if(!el||el.id==='md'||el.disabled)return;
+  press={el,x:e.clientX,y:e.clientY,id:e.pointerId};
+  el.setAttribute('data-pressed','');
+},true);
+document.addEventListener('pointermove',e=>{
+  if(!press||e.pointerId!==press.id)return;
+  if(Math.hypot(e.clientX-press.x,e.clientY-press.y)>12){
+    ignoreRelease=true;clearPress();clearTimeout(lpT);endCount();
+  }
+},true);
+document.addEventListener('pointerup',clearPress,true);
+document.addEventListener('pointercancel',()=>{ignoreRelease=true;clearPress()},true);
+window.addEventListener('blur',()=>{clearPress();clearTimeout(lpT)});
+document.addEventListener('keydown',e=>{
+  if(!e.repeat&&e.target.matches('[role=checkbox][data-a=tg]')&&['Enter',' '].includes(e.key)){
+    e.preventDefault();e.target.click();
+  }
+});
+document.addEventListener('contextmenu',e=>{
+  if(!e.target.closest('input,select,textarea,[contenteditable=true],a'))e.preventDefault();
+});
 document.addEventListener('click',e=>{
+  if(ignoreRelease&&e.isTrusted&&e.detail>0){e.preventDefault();return}
   if(e.target.closest('input,textarea,select,option'))return;
-  const el=e.target.closest('[data-a]');if(!el)return;
+  let el=e.target.closest('[data-a]');
+  if(!el&&e.target.closest('.t')&&!e.target.closest('button,a,summary'))el=e.target.closest('.t').querySelector('[data-a=tg]');
+  if(!el||el.disabled)return;
   if(el.id=='md'){
     if(e.target!==el)return;
     /* закрывать по подложке только если и нажатие началось на ней, и поле не в фокусе */
-    if(!mdDown||Date.now()-MDT<500)return;
+    if(!mdDown)return;
     if(fieldFocused()){document.activeElement.blur();return}
   }
+  if(!NB.rm&&el.id!=='md'&&el.animate)el.animate([{opacity:.64},{opacity:1}],{duration:155,easing:'ease-out'});
   const previous=$('#md .sh');
   const f=A[el.dataset.a];if(f)f(el.dataset,el,e);
   const sheet=$('#md.open .sh');
@@ -67,7 +103,7 @@ document.addEventListener('keydown',e=>{
   e.target.blur();A.ok();
 });
 document.addEventListener('pointerdown',()=>{LT=Date.now()},{passive:true});
-document.addEventListener('pointerdown',e=>{if(e.target.closest('#pb')){lpF=false;clearTimeout(lpT);lpT=setTimeout(()=>{lpF=true;avModal()},550)}});
+document.addEventListener('pointerdown',e=>{if(e.isPrimary&&e.target.closest('#pb')){clearTimeout(lpT);lpT=setTimeout(()=>{ignoreRelease=true;avModal()},550)}});
 ['pointerup','pointercancel','touchmove','scroll'].forEach(n=>document.addEventListener(n,()=>clearTimeout(lpT),true));
 document.addEventListener('input',e=>{
   const t=e.target;
@@ -119,17 +155,19 @@ function renderNav(){
 (function(){
   const nv=$('#nv');let on=false,hv=-1;
   const cl=(v,a,b)=>Math.max(a,Math.min(b,v)),home=()=>navBub(tab<5?tab:-1);
-  const idx=(x,y)=>{const r=nv.getBoundingClientRect();if(y<r.top-110)return -1;const w=(r.width-16)/5;return cl(Math.floor((x-r.left-8)/w),0,4)};
+  const idx=(x,y)=>{const r=nv.getBoundingClientRect();if(y<r.top-16||y>r.bottom+12||x<r.left-10||x>r.right+10)return -1;const w=(r.width-16)/5;return cl(Math.floor((x-r.left-8)/w),0,4)};
   const mark=i=>{hv=i;navItems().forEach((e,k)=>e.classList.toggle('hv',k==i))};
-  nv.addEventListener('pointerdown',e=>{on=true;NB.drag=false;try{nv.setPointerCapture(e.pointerId)}catch(x){}nv.classList.add('prs');const i=idx(e.clientX,e.clientY);mark(i);if(i>=0)navBub(i,false,1.08)});
+  nv.addEventListener('pointerdown',e=>{if(!e.isPrimary||e.button!==0||on)return;on=true;NB.drag=false;try{nv.setPointerCapture(e.pointerId)}catch(x){}nv.classList.add('prs');const i=idx(e.clientX,e.clientY);mark(i);if(i>=0)navBub(i,false,1.08)});
   nv.addEventListener('pointermove',e=>{
-    if(!on)return;const i=idx(e.clientX,e.clientY);if(i!=hv)mark(i);
+    if(!on||!e.isPrimary)return;const i=idx(e.clientX,e.clientY);if(i!=hv)mark(i);
     if(i<0){NB.drag=false;home();return}
     const r=nv.getBoundingClientRect(),its=navItems(),l0=its[0].offsetLeft,l4=its[4].offsetLeft;
     NB.drag=true;nv.classList.add('has');nbGo(cl(e.clientX-r.left-NB.w/2,l0,l4),1.08);
   });
   const end=go=>{if(!on)return;on=false;NB.drag=false;nv.classList.remove('prs');const i=hv;mark(-1);if(go&&i>=0)A.go({n:i});home()};
-  nv.addEventListener('pointerup',()=>end(1));nv.addEventListener('pointercancel',()=>end(0));
+  nv.addEventListener('pointerup',e=>{if(e.isPrimary&&on){hv=idx(e.clientX,e.clientY);end(1)}});
+  nv.addEventListener('pointercancel',e=>{if(e.isPrimary)end(0)});
+  nv.addEventListener('lostpointercapture',()=>end(0));
   addEventListener('resize',()=>navBub(tab<5?tab:-1,true));
 })();
 
@@ -171,8 +209,8 @@ document.addEventListener('pointermove',e=>{
   const {track,x,y}=slide;
   if(!slide.dragging){
     if(Math.abs(e.clientY-y)>Math.abs(e.clientX-x)+4){slide=null;return}
-    if(Math.abs(e.clientX-x)<6)return;
-    slide.dragging=true;
+    if(Math.abs(e.clientX-x)<10)return;
+    slide.dragging=true;ignoreRelease=true;
     track.setPointerCapture(e.pointerId);
     track.classList.add('sliding');
   }
