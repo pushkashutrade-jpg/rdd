@@ -1,3 +1,19 @@
+// Safari exposes pinch gestures separately from touch events.
+// Keep single-finger taps native, including rapid taps on counters.
+(()=>{
+  const options={capture:true,passive:false};
+  const cancel=e=>{if(e.cancelable)e.preventDefault()};
+  for(const name of ['gesturestart','gesturechange','gestureend'])
+    document.addEventListener(name,cancel,options);
+  const multi=e=>{
+    if(e.touches.length>1)cancel(e);
+  };
+  document.addEventListener('touchstart',multi,options);
+  document.addEventListener('touchmove',multi,options);
+  document.addEventListener('dblclick',e=>{
+    if(!e.target.closest('input,textarea,[contenteditable=true]'))cancel(e);
+  },options);
+})();
 const textFields='textarea,input:not([type]),input:is([type=text],[type=number],[type=search],[type=email],[type=tel],[type=url],[type=password])';
 /* ===== ввод текста и клавиатура iOS =====
    Раньше фокус ставился вручную в touchend. Из-за этого iOS двигал экран под пальцем,
@@ -42,14 +58,14 @@ document.addEventListener('focusin',e=>{
 document.addEventListener('focusout',()=>{setTimeout(()=>{if(!fieldFocused())resetViewport()},60)});
 document.addEventListener('pointerdown',e=>{mdDown=e.target.id==='md'},true);
 // A drag or long press owns only its own release. Never debounce the next tap.
-let press=null,ignoreRelease=false;
+let press=null,ignoreRelease=false,multiTouch=false;
 function clearPress(){
   if(press)press.el.removeAttribute('data-pressed');
   press=null;
 }
 document.addEventListener('pointerdown',e=>{
-  if(!e.isPrimary){ignoreRelease=true;clearPress();endCount();clearTimeout(lpT);return}
-  clearPress();ignoreRelease=false;
+  if(!e.isPrimary){multiTouch=true;ignoreRelease=true;clearPress();endCount();clearTimeout(lpT);return}
+  clearPress();ignoreRelease=false;multiTouch=false;
   if(e.button!==0||e.target.closest('input,textarea,select,label'))return;
   const el=e.target.closest('[data-a],button,.t,summary');
   if(!el||el.id==='md'||el.disabled)return;
@@ -164,7 +180,7 @@ function renderNav(){
     const r=nv.getBoundingClientRect(),its=navItems(),l0=its[0].offsetLeft,l4=its[4].offsetLeft;
     NB.drag=true;nv.classList.add('has');nbGo(cl(e.clientX-r.left-NB.w/2,l0,l4),1.08);
   });
-  const end=go=>{if(!on)return;on=false;NB.drag=false;nv.classList.remove('prs');const i=hv;mark(-1);if(go&&i>=0)A.go({n:i});home()};
+  const end=go=>{if(!on)return;on=false;NB.drag=false;nv.classList.remove('prs');const i=hv;mark(-1);if(go&&i>=0&&!multiTouch)A.go({n:i});home()};
   nv.addEventListener('pointerup',e=>{if(e.isPrimary&&on){hv=idx(e.clientX,e.clientY);end(1)}});
   nv.addEventListener('pointercancel',e=>{if(e.isPrimary)end(0)});
   nv.addEventListener('lostpointercapture',()=>end(0));
@@ -231,7 +247,7 @@ function endSlide(e){
   slide=null;
   if(!dragging)return;
   track.classList.remove('sliding');
-  if(e.type==='pointerup'){
+  if(e.type==='pointerup'&&!multiTouch){
     const dx=e.clientX-x;
     if(track.matches('.strip')&&Math.abs(dx)>65&&performance.now()-time<270){
       A.wk({n:dx<0?7:-7});
