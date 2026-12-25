@@ -1,6 +1,6 @@
 'use strict';
 /* ========== JS ========== */
-const VER='2.0.0',VER_DATE='20.12.2026';
+const VER='2.1.0',VER_DATE='25.12.2026';
 const $=s=>document.querySelector(s);
 const DN=['Пн','Вт','Ср','Чт','Пт','Сб','Вс'],DL=['П','В','С','Ч','П','С','В'];
 const DF=['Понедельник','Вторник','Среда','Четверг','Пятница','Суббота','Воскресенье'];
@@ -117,7 +117,31 @@ function fixS(o){
 }
 function readKey(k){try{const r=localStorage.getItem(k);return r?JSON.parse(r):null}catch(e){return null}}
 let FRESH=false;
+/* ===== Dark Mode: независимое хранилище (ключ rd2_dm), флаги доступа в rd2_dmx ===== */
+const DKEY='rd2_dm',DMKEY='rd2_dmx',DMK=['weight','waist','chest','arm'];
+let DMX=(()=>{const o=readKey(DMKEY);return{u:!!(o&&o.u),a:!!(o&&o.u&&o.a)}})();
+DMX.a=false;let DARK=false; /* запуск всегда в обычном режиме */
+const saveDmx=()=>{try{localStorage.setItem(DMKEY,JSON.stringify({u:DMX.u?1:0,a:DMX.u&&DMX.a?1:0}))}catch(e){}};
+const SKEY=()=>DARK?DKEY:'rd2';
+const isDay=x=>typeof x=='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x);
+const dmNum=(o,keys)=>{const r={};o=OB(o);keys.forEach(k=>{const v=+o[k];if(isFinite(v)&&v>0)r[k]=v});return r};
+function fixDM(d){
+  d=OB(d);const r={},ok=isDay(d.start)&&isDay(d.end)&&d.end>=d.start;
+  r.start=ok?d.start:'';r.end=ok?d.end:'';r.goal=String(d.goal||'').slice(0,240);
+  r.since=isDay(d.since)?d.since:'';r.intro=!!d.intro;
+  r.diary={};const dd=OB(d.diary);
+  Object.keys(dd).forEach(k=>{if(!isDay(k))return;const e=OB(dd[k]),t=String(e.t||'').slice(0,5000),s=String(e.s||'').slice(0,5000),q=Math.min(5,Math.max(0,Math.round(+e.r)||0));if(t||s||q)r.diary[k]={t,s,r:q}});
+  const bs=dmNum(d.bs,DMK);bs.at=Object.keys(bs).length&&isDay(OB(d.bs).at)?d.bs.at:'';r.bs=bs;
+  r.bg=dmNum(d.bg,DMK);
+  r.photos=AR(d.photos).filter(p=>typeof p.u=='string'&&p.u.startsWith('data:image/')&&isDay(p.d)).map(p=>({id:String(p.id||uid()),d:p.d,u:p.u,t:typeof p.t=='string'&&p.t.startsWith('data:image/')?p.t:p.u,n:String(p.n||'').slice(0,80)}));
+  r.wk={};const w=OB(d.wk),c=v=>Math.min(5,Math.max(0,Math.round(+v)||0));
+  Object.keys(w).forEach(k=>{if(isDay(k)){const e=OB(w[k]);r.wk[k]={a:c(e.a),b:c(e.b),c:c(e.c),n:String(e.n||'').slice(0,600)}}});
+  r.ach=OB(d.ach);Object.keys(r.ach).forEach(k=>{if(!isDay(r.ach[k]))delete r.ach[k]});
+  return r;
+}
+function fixD(o){o=fixS(o);o.theme='dark';o.season='std';o.buddyOff=true;o.remOff=true;o.autoOff=true;o.dm=fixDM(o.dm);return o}
 function loadS(){
+  if(DARK){const raw=localStorage.getItem(DKEY);const o=readKey(DKEY);if(raw&&!o){try{localStorage.setItem('rd2_dm_corrupt',raw)}catch(e){}}FRESH=false;return fixD(o)}
   let o=readKey('rd2'),nm=false;try{nm=!!localStorage.getItem('rd2_nomig')}catch(e){}
   if(!o&&!nm)for(const k of['rd','chal26']){o=readKey(k);if(o)break}
   FRESH=!o;
@@ -133,7 +157,7 @@ const coach=()=>{
   return {title:'День под контролем',text:'План закрыт, цель накоплений достигнута. Самое время добавить следующий маленький шаг.',action:'Новая цель'};
 };
 let svT=0,saveWarned=false,RESETTING=false;
-function flush(){if(RESETTING)return;clearTimeout(svT);svT=0;try{localStorage.setItem('rd2',JSON.stringify(S))}catch(e){if(!saveWarned){saveWarned=true;toast('Не удалось сохранить данные. Сделайте экспорт.')}}}
+function flush(){if(RESETTING)return;clearTimeout(svT);svT=0;try{localStorage.setItem(SKEY(),JSON.stringify(S))}catch(e){if(!saveWarned){saveWarned=true;toast('Не удалось сохранить данные. Сделайте экспорт.')}}}
 function save(){if(!svT)svT=setTimeout(flush,300)}
 
 let tab=0,sel=T(),per='m',dir=0,F=null,HL=60,ps=0,ck='d',DR={},PEND=null,AFTER=null,calOpen=false,lastTab=-1,lpT=0,LT=0,EXP='',impArm=false;
@@ -286,8 +310,9 @@ function settings(){
 <div class="sh2">Курсы валют</div><div class="grp">${rr('USD','доллар ($)')}${rr('EUR','евро (€)')}${rr('UZS')}${R(ICO.ref,'Автообновление курса',sw(!S.autoOff),'art')}${R(ICO.ref,'Обновить сейчас',ch(''),'rnow')}</div>
 <small style="display:block;margin:0 4px 8px;opacity:.7">${S.ratesAt?'Обновлено '+new Date(S.ratesAt).toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})+(S.ratesDate?' · курс на '+S.ratesDate.slice(0,10).split('-').reverse().join('.'):''):'Курс задан вручную'}</small>
 <div class="sh2">Данные</div><div class="grp">${R(ICO.up,'Экспорт',ch(''),'exp')}${R(ICO.dn,'Импорт',ch(''),'imp')}</div>
+${typeof dmSettingsRows=='function'?dmSettingsRows():''}
 <div class="sh2">Сброс</div><div class="grp">${R(ICO.tr,'Сбросить всё','','rall','','dg')}</div>
-<div class="sh2">О приложении</div><div class="grp">${R(ICO.inf,'Версия',`<span class="v">${VER} · ${VER_DATE}</span>`,'nop')}${R(ICO.spk,'Что нового',ch(''),'wn')}</div>`;
+<div class="sh2">О приложении</div><div class="grp">${R(ICO.inf,'Версия',`<span class="v">${VER} · ${VER_DATE}</span>`,'nop')}</div>`;
 }
 
 // Preserve focus, scroll position and animations when only data changes.
@@ -318,9 +343,9 @@ function syncContent(parent,source){
 function render(){
   applyTheme();
   const featured=mainSeries();
-  if(featured&&cur(featured)>(S.rb?.d||0))S.rb={d:cur(featured),i:tierIdx(cur(featured)),n:featured.n};
+  if(!DARK&&featured&&cur(featured)>(S.rb?.d||0))S.rb={d:cur(featured),i:tierIdx(cur(featured)),n:featured.n};
   const v=$('#v'),changed=lastTab!==tab;
-  const html=[home,plan,body,money,streaks,settings,profile][tab]();
+  const html=(DARK?dmViews:[home,plan,body,money,streaks,settings,profile])[tab]();
   if(changed){
     lastTab=tab;
     v.innerHTML=html;
@@ -432,6 +457,7 @@ A.saveBuddyName=()=>{const v=$('#buddyName').value.trim().slice(0,24);S.buddyNam
 function applyTheme(){
   const m=S.theme||'dark',d=m=='system'?(mqD.matches?'dark':'light'):m,r=document.documentElement;
   if(r.dataset.theme!=d){r.dataset.theme=d;const t=document.querySelector('meta[name=theme-color]');if(t)t.content=d=='dark'?'#000000':'#f2f2f7'}
+  const md=DARK?'dm':'rd';if(r.dataset.mode!=md)r.dataset.mode=md;
   if(r.dataset.skin!=S.season)r.dataset.skin=S.season;if(r.dataset.nav!=S.navSet)r.dataset.nav=S.navSet;
 }
 const mqD=matchMedia('(prefers-color-scheme: dark)');
@@ -449,26 +475,38 @@ A.rnow=async()=>{toast('Обновляю курс…');const ok=await updRates(t
 A.nop=()=>{};
 let RA=false;
 A.bdy=()=>{S.buddyOff=!S.buddyOff;render();if(!S.buddyOff)toast('Помощник включён')};
-A.rall=()=>{RA=false;modal(`<h3>Сбросить всё?</h3><small>Будут удалены все данные на этом устройстве: задачи, цикл, тренировки, деньги, стрики, фото и настройки. Вернуть их можно только из файла копии.</small><div class="row" style="margin:14px 0 8px"><button class="b gh" style="flex:1" data-a="expNow">Сначала сохранить файл</button></div><div class="err" id="er"></div><div class="row"><button class="b red" style="flex:1" id="rallb" data-a="rallok">Удалить всё</button><button class="b gh" style="flex:1" data-a="close">Отмена</button></div>`)};
+A.rall=()=>{RA=false;modal(`<h3>${DARK?'Сбросить Dark Mode?':'Сбросить всё?'}</h3><small>${DARK?'Будут удалены только данные Dark Mode: период, задачи, цикл, тренировки, стрики, дневник и фото. Обычный RD не изменится.':'Будут удалены данные обычного режима: задачи, цикл, тренировки, деньги, стрики, фото и настройки. Данные Dark Mode не затрагиваются.'} Вернуть удалённое можно только из файла копии.</small><div class="row" style="margin:14px 0 8px"><button class="b gh" style="flex:1" data-a="expNow">Сначала сохранить файл</button></div><div class="err" id="er"></div><div class="row"><button class="b red" style="flex:1" id="rallb" data-a="rallok">Удалить всё</button><button class="b gh" style="flex:1" data-a="close">Отмена</button></div>`)};
 A.rallok=()=>{if(!RA){RA=true;$('#er').textContent='Нажмите ещё раз, чтобы удалить всё без возможности вернуть.';$('#rallb').textContent='Точно удалить';return}
-  RESETTING=true;clearTimeout(svT);try{['rd2','rd2_backup','rd2_corrupt'].forEach(k=>localStorage.removeItem(k));localStorage.setItem('rd2_nomig','1')}catch(e){}
+  RESETTING=true;clearTimeout(svT);try{(DARK?[DKEY,'rd2_dm_backup','rd2_dm_corrupt']:['rd2','rd2_backup','rd2_corrupt']).forEach(k=>localStorage.removeItem(k));if(!DARK)localStorage.setItem('rd2_nomig','1')}catch(e){}
   location.reload()};
 A.wn=()=>modal(`<h3>Что нового · ${VER}</h3><div class="wnl"><b>RD 2.0.0</b><br>Дневник тренировок сворачивается и ведётся отдельно от плана дня. Показатели тела и цели можно менять кнопками − и +.<br>Сворачивай задачи на главной и переключай вкладки движением пальца.</div><div class="row" style="margin-top:14px"><button class="b gh" style="flex:1" data-a="wnClose">Закрыть</button></div>`);A.wnSet=()=>{close();tab=5;render();$('#v').scrollTop=0};A.wnClose=()=>{close();setTimeout(checkRemind,400)};
 
-function buildExp(){return JSON.stringify({app:'RD',ver:VER,at:new Date().toISOString(),data:S})}
+function buildExp(){
+  flush();
+  const nm=DARK?readKey('rd2'):S,dk=DARK?S:readKey(DKEY),o={app:'RD',ver:VER,at:new Date().toISOString(),data:nm||fixS(null)};
+  if(dk)o.dark=dk;if(DMX.u)o.dmx={u:1};
+  return JSON.stringify(o);
+}
 A.exp=()=>{EXP=buildExp();modal(`<h3>экспорт данных</h3><small>Размер: ${Math.round(EXP.length/102.4)/10} КБ.</small><div class="row" style="margin:12px 0;flex-wrap:wrap"><button class="b" data-a="dl">Сохранить файл</button><button class="b gh" data-a="cp">Скопировать</button><button class="b gh" data-a="shr">Поделиться</button></div><div class="err" id="er"></div><button class="b gh" data-a="close" style="width:100%">Закрыть</button>`)};
 A.expNow=()=>{EXP=buildExp();A.dl()};
 A.cp=async()=>{S.lastExp=T();save();try{await navigator.clipboard.writeText(EXP);toast('Данные скопированы')}catch(e){const t=document.createElement('textarea');t.value=EXP;document.body.appendChild(t);t.select();try{document.execCommand('copy');toast('Данные скопированы')}catch(x){$('#er').textContent='Не удалось скопировать. Используйте «Поделиться».'}t.remove()}};
 A.shr=async()=>{try{if(navigator.share){await navigator.share({title:'RD -- данные',text:EXP});S.lastExp=T();save()}else $('#er').textContent='Поделиться недоступно. Используйте «Скопировать».'}catch(e){}};
 A.dl=async()=>{const name='rd-backup-'+T()+'.json';try{const fl=new File([EXP],name,{type:'application/json'});if(navigator.canShare&&navigator.canShare({files:[fl]})){await navigator.share({files:[fl]});S.lastExp=T();save();toast('Копия сохранена');return}}catch(e){if(e&&e.name=='AbortError')return}const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([EXP],{type:'application/json'}));a.download=name;document.body.appendChild(a);a.click();a.remove();S.lastExp=T();save();toast('Файл сохранён')};
-A.imp=()=>{impArm=false;modal(`<h3>импорт данных</h3><small>Текущие данные будут заменены.</small><label class="b" style="display:block;text-align:center;margin:12px 0 6px">Выбрать файл<input type="file" id="impf" accept=".json,application/json,text/plain" hidden></label><small id="impi" style="display:block;min-height:18px"></small><textarea id="imp" rows="5" ></textarea><div class="err" id="er"></div><div class="row"><button class="b" data-a="impok">Импортировать</button><button class="b gh" data-a="close">Отмена</button></div>`)};
+A.imp=()=>{impArm=false;modal(`<h3>импорт данных</h3><small>Данные обычного режима будут заменены.</small><label class="b" style="display:block;text-align:center;margin:12px 0 6px">Выбрать файл<input type="file" id="impf" accept=".json,application/json,text/plain" hidden></label><small id="impi" style="display:block;min-height:18px"></small><textarea id="imp" rows="5" ></textarea><div class="err" id="er"></div><div class="row"><button class="b" data-a="impok">Импортировать</button><button class="b gh" data-a="close">Отмена</button></div>`)};
 A.impok=()=>{
-  let o;
-  try{o=JSON.parse($('#imp').value.trim());if(o&&o.data&&o.app=='RD')o=o.data}catch(e){return $('#er').textContent='Не удалось прочитать данные: проверьте, что скопировано полностью'}
+  let o,dk=null,fx=null;
+  try{o=JSON.parse($('#imp').value.trim());if(o&&o.data&&o.app=='RD'){dk=o.dark&&typeof o.dark=='object'?o.dark:null;fx=o.dmx;o=o.data}}catch(e){return $('#er').textContent='Не удалось прочитать данные: проверьте, что скопировано полностью'}
   if(!(o&&Array.isArray(o.plan)&&o.plan.length==7&&Array.isArray(o.cards)&&o.cards.some(c=>c.id=='sav')&&Array.isArray(o.tx)&&Array.isArray(o.st)&&o.done&&typeof o.done=='object'))return $('#er').textContent='Это не данные RD';
   if(!impArm){impArm=true;return $('#er').textContent='Текущие данные будут заменены. Нажмите «Импортировать» ещё раз.'}
-  try{localStorage.setItem('rd2_backup',JSON.stringify(S))}catch(e){}
-  try{const next=fixS(o);localStorage.setItem('rd2',JSON.stringify(next));S=next;DR={}}catch{return $('#er').textContent='Ошибка импорта. Проверь файл и свободное место.'}close();tab=5;render();toast('Данные импортированы');
+  const curN=DARK?readKey('rd2'):S,curD=DARK?S:readKey(DKEY);
+  try{if(curN)localStorage.setItem('rd2_backup',JSON.stringify(curN));if(curD)localStorage.setItem('rd2_dm_backup',JSON.stringify(curD))}catch(e){}
+  try{
+    const next=fixS(o);localStorage.setItem('rd2',JSON.stringify(next));
+    let nd=null;if(dk){nd=fixD(dk);localStorage.setItem(DKEY,JSON.stringify(nd))}
+    if(fx&&fx.u&&!DMX.u){DMX.u=true;saveDmx()}
+    if(DARK){if(nd)S=nd}else S=next;
+    DR={};
+  }catch{return $('#er').textContent='Ошибка импорта. Проверь файл и свободное место.'}close();tab=5;render();toast('Данные импортированы');
 };
 
 const RURLS=['https://www.cbr-xml-daily.ru/daily_json.js','https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/rub.min.json','https://latest.currency-api.pages.dev/v1/currencies/rub.json'];

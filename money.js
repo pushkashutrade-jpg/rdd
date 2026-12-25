@@ -2,7 +2,7 @@ function money(){
   const P=[['d','День'],['w','Неделя'],['m','Месяц'],['y','Год']],i=sumK('in',inP),o=sumK('out',inP),av=S.cards.reduce((a,c)=>a+bal(c.id),0),sv=bal('sav'),spend=Math.max(0,av-sv),lim=S.budget||0;
   const chp=k=>`<button class="cch" data-a="pcur" data-k="${k}" aria-label="Валюта панели">${csym(pcc(k))}</button>`;
   const dsp=[...Array(7)].map((_,k)=>sumK('out',d=>d==add(sel,k-6))),mx=Math.max(...dsp,1),dsum=dsp.reduce((a,b)=>a+b,0);
-  const used=100-free(),hc=pcc('hist'),h=S.tx.filter(t=>inP(t.date)).sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:0);
+  const pct=S.goal>0?sv/S.goal*100:0,used=100-free(),hc=pcc('hist'),h=S.tx.filter(t=>inP(t.date)).sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:0);
   const hist=t=>{
     const nm=t.n||(t.k=='in'?'Пополнение':t.k=='out'?'Списание':'Перевод');
     const cn=id=>esc((S.cards.find(c=>c.id==id)||{n:'--'}).n);
@@ -25,7 +25,7 @@ function money(){
   <small>Свободно для распределения · ${free()}%</small></section>
   <section class="c"><div class="row sp"><h3>Лимит · ${MN[pd(sel).getMonth()]}</h3><button class="link" data-a="bud">${lim?'Изменить':'Задать'}</button></div>
   ${lim?`${prog(spent/lim*100)}<small>Расходы ${dfm(spent)} из ${dfm(lim)}</small><p>${balance<0?'Превышение':'Осталось'} · ${dfm(Math.abs(balance))}</p>`:'Лимит пока не задан'}</section>
-  <div class="c">${chp('goal')}<h3 data-a="gl">Цель накоплений ›</h3><div class="row sp"><b>${pfm('goal',sv)}</b><span class="mu">из ${pfm('goal',S.goal)}</span></div><div style="margin:8px 0">${prog(sv/S.goal*100)}</div><small>${sv>=S.goal?'Превышение '+pfm('goal',sv-S.goal):'Осталось '+pfm('goal',S.goal-sv)} · ${Math.round(sv/S.goal*100)}%</small></div>
+  <div class="c">${chp('goal')}<h3 data-a="gl">Цель накоплений ›</h3><div class="row sp"><b>${pfm('goal',sv)}</b><span class="mu">из ${pfm('goal',S.goal)}</span></div><div style="margin:8px 0">${prog(pct)}</div><small>${sv>=S.goal?'Превышение '+pfm('goal',sv-S.goal):'Осталось '+pfm('goal',S.goal-sv)} · ${Math.round(pct)}%</small></div>
 
   <div class="row sp"><h2>Операции</h2><button class="link" data-a="today">Сегодня</button></div>${bodyCal(1)}
   <div class="seg">${P.map(x=>`<div class="${per==x[0]?'on':''}" data-a="per" data-p="${x[0]}">${x[1]}</div>`).join('')}</div>

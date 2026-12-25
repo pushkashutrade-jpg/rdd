@@ -38,7 +38,7 @@ function resetViewport(){
     if(fieldFocused())return;
     fitViewport();
     if(scrollX||scrollY||(vv&&vv.offsetTop))scrollTo(0,0);
-    if($('#nv').firstChild)navBub(tab<5?tab:-1,true);
+    if($('#nv').firstChild)navBub(navIdx(),true);
   },80);
 }
 function focusField(field){
@@ -119,8 +119,18 @@ document.addEventListener('keydown',e=>{
   e.target.blur();A.ok();
 });
 document.addEventListener('pointerdown',()=>{LT=Date.now()},{passive:true});
-document.addEventListener('pointerdown',e=>{if(e.isPrimary&&e.target.closest('#pb')){clearTimeout(lpT);lpT=setTimeout(()=>{ignoreRelease=true;avModal()},550)}});
-['pointerup','pointercancel','touchmove','scroll'].forEach(n=>document.addEventListener(n,()=>clearTimeout(lpT),true));
+/* удержание профиля 10 секунд открывает ввод кода; фото меняется внутри профиля */
+let lpAt=0;
+document.addEventListener('pointerdown',e=>{
+  if(!e.isPrimary||!e.target.closest('#pb'))return;
+  clearTimeout(lpT);lpAt=Date.now();
+  lpT=setTimeout(()=>{ignoreRelease=true;lpAt=0;if(DMX.u)toast('Режим уже в настройках');else A.dmPin()},10000);
+});
+['pointerup','pointercancel','scroll'].forEach(n=>document.addEventListener(n,()=>{
+  clearTimeout(lpT);
+  if(lpAt&&Date.now()-lpAt>800)ignoreRelease=true;
+  lpAt=0;
+},true));
 document.addEventListener('input',e=>{
   const t=e.target;
   if(t.id=='imp'){impArm=false;return}
@@ -147,6 +157,7 @@ setInterval(()=>{if(T()!=day){if(sel==day)sel=T();day=T();if(!modalOpen()&&tab!=
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 
 const NAVL=['Главная','План','Тело','Деньги','Стрики'];
+const NAVS=()=>DARK?[0,2,4]:[0,1,2,3,4],navIdx=()=>NAVS().indexOf(tab),NAVLD={4:'Стрик'};
 /* жидкая обводка: пружина с растяжением по скорости */
 const NB={x:0,v:0,tx:0,s:1,sv:0,ts:1,w:0,run:false,t0:0,drag:false,rm:matchMedia('(prefers-reduced-motion:reduce)').matches};
 const navItems=()=>$('#nv').querySelectorAll('div');
@@ -162,29 +173,29 @@ function nbLoop(t){
 function nbGo(tx,ts,snap){NB.tx=tx;NB.ts=ts;if(snap||NB.rm){NB.x=tx;NB.v=0;NB.s=ts;NB.sv=0;nbDraw();return}if(!NB.run){NB.run=true;NB.t0=performance.now();requestAnimationFrame(nbLoop)}}
 function navBub(i,snap,sc){const nv=$('#nv');if(i<0){nv.classList.remove('has');return}const it=navItems()[i];if(!it)return;nv.firstChild.style.width=it.offsetWidth+'px';NB.w=it.offsetWidth;const was=nv.classList.contains('has');nv.classList.add('has');nbGo(it.offsetLeft,sc||1,snap||!was)}
 function renderNav(){
-  const nv=$('#nv'),first=!nv.firstChild;
-  if(first)nv.innerHTML='<i class="nbub"></i>'+NAVL.map((x,i)=>`<div data-n="${i}"><b>${svg(NAVIC[i])}</b>${x}</div>`).join('');
-  navItems().forEach((e,i)=>e.classList.toggle('on',tab==i));
-  navBub(tab<5?tab:-1,first);
+  const nv=$('#nv'),mk=DARK?'d':'n',rebuilt=!nv.firstChild||nv.dataset.m!==mk;
+  if(rebuilt){nv.dataset.m=mk;nv.innerHTML='<i class="nbub"></i>'+NAVS().map(t=>`<div data-n="${t}"><b>${svg(NAVIC[t])}</b>${DARK&&NAVLD[t]||NAVL[t]}</div>`).join('')}
+  navItems().forEach((e,i)=>e.classList.toggle('on',navIdx()==i));
+  navBub(navIdx(),rebuilt);
 }
 /* нижнее меню: зажать и вести пальцем, обводка течёт за пальцем */
 (function(){
   const nv=$('#nv');let on=false,hv=-1;
-  const cl=(v,a,b)=>Math.max(a,Math.min(b,v)),home=()=>navBub(tab<5?tab:-1);
-  const idx=(x,y)=>{const r=nv.getBoundingClientRect();if(y<r.top-16||y>r.bottom+12||x<r.left-10||x>r.right+10)return -1;const w=(r.width-16)/5;return cl(Math.floor((x-r.left-8)/w),0,4)};
+  const cl=(v,a,b)=>Math.max(a,Math.min(b,v)),home=()=>navBub(navIdx());
+  const idx=(x,y)=>{const r=nv.getBoundingClientRect();if(y<r.top-16||y>r.bottom+12||x<r.left-10||x>r.right+10)return -1;const n=NAVS().length,w=(r.width-16)/n;return cl(Math.floor((x-r.left-8)/w),0,n-1)};
   const mark=i=>{hv=i;navItems().forEach((e,k)=>e.classList.toggle('hv',k==i))};
   nv.addEventListener('pointerdown',e=>{if(!e.isPrimary||e.button!==0||on)return;on=true;NB.drag=false;try{nv.setPointerCapture(e.pointerId)}catch(x){}nv.classList.add('prs');const i=idx(e.clientX,e.clientY);mark(i);if(i>=0)navBub(i,false,1.08)});
   nv.addEventListener('pointermove',e=>{
     if(!on||!e.isPrimary)return;const i=idx(e.clientX,e.clientY);if(i!=hv)mark(i);
     if(i<0){NB.drag=false;home();return}
-    const r=nv.getBoundingClientRect(),its=navItems(),l0=its[0].offsetLeft,l4=its[4].offsetLeft;
+    const r=nv.getBoundingClientRect(),its=navItems(),l0=its[0].offsetLeft,l4=its[its.length-1].offsetLeft;
     NB.drag=true;nv.classList.add('has');nbGo(cl(e.clientX-r.left-NB.w/2,l0,l4),1.08);
   });
-  const end=go=>{if(!on)return;on=false;NB.drag=false;nv.classList.remove('prs');const i=hv;mark(-1);if(go&&i>=0&&!multiTouch)A.go({n:i});home()};
+  const end=go=>{if(!on)return;on=false;NB.drag=false;nv.classList.remove('prs');const i=hv;mark(-1);if(go&&i>=0&&!multiTouch)A.go({n:NAVS()[i]});home()};
   nv.addEventListener('pointerup',e=>{if(e.isPrimary&&on){hv=idx(e.clientX,e.clientY);end(1)}});
   nv.addEventListener('pointercancel',e=>{if(e.isPrimary)end(0)});
   nv.addEventListener('lostpointercapture',()=>end(0));
-  addEventListener('resize',()=>navBub(tab<5?tab:-1,true));
+  addEventListener('resize',()=>navBub(navIdx(),true));
 })();
 
 const selectorTracks='.seg,.chips,.strip,.thp';
