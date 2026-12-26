@@ -9,7 +9,7 @@ function home(){
   const end=sel>T()?T():sel,days=daysTo(end,7);
   const count=days.reduce((n,d)=>n+dayS(d)[0],0);
   const perfect=days.filter(d=>pc(d)===100).length;
-  return `<header class="row sp"><div class="brand"><img src="rd-silver.jpg" alt="RD"></div>
+  return `<header class="row sp"><div class="brand"><svg role="img" aria-label="RD" width="63" height="34" viewBox="244 420 760 402" fill="currentColor"><path d="M246 722V605L385 465Q427 423 481 423H683L596 506H495Q458 506 438 528ZM574 582L738 423H792Q850 423 890 463L964 534Q1039 607 964 685L864 782Q827 819 773 819H696Q634 819 591 778L416 605L480 544L655 711Q678 736 709 736H761Q794 736 815 714L885 645Q914 614 886 581L829 523Q792 488 756 523L633 640Z"/></svg></div>
   <div class="row"><button id="pb" class="ib" data-a="prof" aria-label="Профиль">${portrait(34)}</button><button class="ib w" data-a="set" aria-label="Настройки">${svg(GEAR)}</button></div></header>
   <section class="c"><div class="row sp"><b>${dateLabel(sel)}</b><button class="link" data-a="today">Сегодня</button></div>${strip()}</section>
 <div class="c gauge" style="--p:${p}" data-p="${p}"><div class="row" style="gap:10px"><span class="gico">${svg(SUN,16)}</span><small>шкала дня</small></div>
