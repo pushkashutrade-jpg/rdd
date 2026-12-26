@@ -19,7 +19,7 @@ input:focus,textarea:focus{outline:2px solid var(--tx);outline-offset:1px}
 #app{position:fixed;left:0;top:0;right:0;bottom:0;display:flex;flex-direction:column;background:var(--bg)}
 .brand{display:flex;align-items:center;margin-bottom:8px}.brand img{width:62px;height:40px;object-fit:cover;mix-blend-mode:screen}:root[data-theme=light] .brand img{filter:invert(1);mix-blend-mode:multiply}
 main{flex:1 1 auto;min-height:0;width:100%;max-width:520px;margin:0 auto;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:calc(env(safe-area-inset-top,0px) + 14px) 16px 24px}
-.nav{flex:none;position:relative;display:flex;height:calc(54px + env(safe-area-inset-bottom,0px)*.18);padding:6px 8px calc(env(safe-area-inset-bottom,0px)*.18);border-top:1px solid var(--ln);background:var(--bg);align-items:flex-start;overflow:hidden;touch-action:none}
+.nav{flex:none;position:relative;display:flex;height:calc(54px + env(safe-area-inset-bottom,0px));padding:6px 8px calc(env(safe-area-inset-bottom,0px));border-top:1px solid var(--ln);background:var(--bg);align-items:flex-start;overflow:hidden;touch-action:none}
 .nav div{position:relative;z-index:1;flex:1;height:46px;padding-top:3px;overflow:hidden;white-space:nowrap;text-align:center;font-size:11px;color:var(--mu);transition:color .25s}
 .nav .hv{color:var(--tx)}
 .nbub{position:absolute;left:0;top:6px;height:46px;width:0;border-radius:18px;border:1.5px solid var(--tx);background:linear-gradient(180deg,rgba(255,255,255,.17),rgba(255,255,255,.04));box-shadow:inset 0 1px 1px rgba(255,255,255,.45),inset 0 -8px 14px rgba(255,255,255,.06);opacity:0;transition:opacity .2s,box-shadow .3s;pointer-events:none;z-index:0;will-change:transform}
@@ -208,7 +208,7 @@ svg rect.bar-r{fill:var(--inv)}
 .sh{background:var(--cd);width:100%;max-width:520px;margin:0 auto;border-radius:24px 24px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom,0px));max-height:85%;-webkit-overflow-scrolling:touch;overflow:auto;overscroll-behavior:contain;animation:none}
 #ts{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 10px);transform:translate(-50%,-12px);background:var(--tx);color:var(--bg);padding:10px 16px;border-radius:20px;z-index:70;font-size:14px;opacity:0;transition:opacity .3s,transform .3s var(--ease);pointer-events:none;max-width:90%;text-align:center}
 #ts.on{opacity:1;transform:translate(-50%,0)}
-#buddy{position:fixed;right:-340px;bottom:calc(66px + env(safe-area-inset-bottom,0px)*.18);width:300px;background:var(--cd);border:1px solid var(--ln);border-radius:20px 0 0 20px;padding:16px;display:flex;gap:14px;align-items:flex-start;transition:right .45s var(--ease),opacity .3s;z-index:40;box-shadow:-10px 10px 30px rgba(0,0,0,.18);opacity:0;pointer-events:none}
+#buddy{position:fixed;right:-340px;bottom:calc(66px + env(safe-area-inset-bottom,0px));width:300px;background:var(--cd);border:1px solid var(--ln);border-radius:20px 0 0 20px;padding:16px;display:flex;gap:14px;align-items:flex-start;transition:right .45s var(--ease),opacity .3s;z-index:40;box-shadow:-10px 10px 30px rgba(0,0,0,.18);opacity:0;pointer-events:none}
 #buddy.on{right:0;opacity:1;pointer-events:auto}
 #buddy .avatar{width:54px;height:54px;flex:none;display:flex;align-items:center;justify-content:center;background:var(--s1);border-radius:50%;padding:6px;overflow:hidden}
 #buddy .avatar svg{width:100%;height:100%;display:block}
@@ -595,3 +595,15 @@ html.dmvt::view-transition{background:#000}
 html.dmvt::view-transition-old(root),html.dmvt::view-transition-new(root){animation:none;mix-blend-mode:normal}
 
 .brand img.m2{width:100px;height:56.25px;object-fit:contain;transform:translateX(-18px)}
+#save-alert{position:fixed;inset:calc(env(safe-area-inset-top,0px) + 8px) 10px auto;z-index:250;margin:auto;max-width:510px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;border:1px solid var(--rd);background:var(--cd);padding:12px;border-radius:20px;font-size:13px}
+#save-alert span{flex:1 1 165px}
+#md .sh{padding-bottom:calc(20px + env(safe-area-inset-bottom,0px))}
+#md button:disabled{opacity:.42}
+.streak-view h3{overflow-wrap:anywhere}
+#dmfx .fxb i{animation-duration:.23s;animation-delay:calc(var(--i)*18ms)}
+#dmfx .fxline{animation-duration:.28s;animation-delay:.21s}
+#dmfx .fxl{animation-duration:.15s;animation-delay:.23s}
+#dmfx .fxl s{animation-duration:.36s;animation-delay:.26s}
+#dmfx .fxt em{animation-duration:.12s;animation-delay:calc(.26s + var(--i)*14ms)}
+#dmfx .fxt span{animation-duration:.15s;animation-delay:.44s}
+#dmfx.end .fxb i{animation-duration:.21s;animation-delay:calc(var(--i)*14ms)}

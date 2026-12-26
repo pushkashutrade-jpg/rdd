@@ -60,13 +60,13 @@ A.library=()=>A.training({k:'plans'});
 A.training=({k})=>{tab=2;trainingTab=k;render();$('#v').scrollTop=0;};
 function plans(){
   return `<div class="row sp"><button class="link" data-a="today">${dateLabel(sel)}</button><button class="b sm" data-a="program">+ Программа</button></div>
-  ${S.programs.map(p=>{
+  ${[...S.programs,...S.programArchive.filter(p=>S.logs[sel]?.[p.id]?.length)].map(p=>{
     const log=S.logs[sel]?.[p.id]||[];
     const open=openedProgram===p.id;
     const total=p.items.reduce((n,e)=>n+e.sets,0);
-    return `<article class="c diary"><button class="diary-head" data-a="foldProgram" data-i="${p.id}" aria-expanded="${open}"><strong>${esc(p.name)}</strong><small>${log.length} / ${total}</small><span>${open?'−':'＋'}</span></button>
-    <div ${open?'':'hidden'}><div class="row sp"><small>Подходы</small><button class="link" data-a="program" data-i="${p.id}">Изменить</button></div>
-    ${p.items.map((e,i)=>`<div class="exercise"><b>${esc(e.name)}</b><br><small>${e.sets} × ${esc(e.reps)} · ${esc(e.note||'свой вес')}</small><div class="sets">${Array.from({length:e.sets},(_,j)=>`<button aria-pressed="${log.includes(i+'-'+j)}" data-a="setDone" data-i="${p.id}" data-k="${i}-${j}" class="${log.includes(i+'-'+j)?'marked':''}">${j+1}</button>`).join('')}</div></div>`).join('')}
+    return `<article class="c diary"><button class="diary-head" data-a="foldProgram" data-i="${p.id}" aria-expanded="${open}"><strong>${esc(p.name)}${p.archived?' · архив':''}</strong><small>${log.length} / ${total}</small><span>${open?'−':'＋'}</span></button>
+    <div ${open?'':'hidden'}><div class="row sp"><small>Подходы</small>${p.archived?'':`<button class="link" data-a="program" data-i="${p.id}">Изменить</button>`}</div>
+    ${p.items.map((e,i)=>`<div class="exercise"><b>${esc(e.name)}</b><br><small>${e.sets} × ${esc(e.reps)} · ${esc(e.note||'свой вес')}</small><div class="sets">${Array.from({length:e.sets},(_,j)=>`<button ${p.archived?'disabled':''} aria-pressed="${log.includes(i+'-'+j)}" data-a="setDone" data-i="${p.id}" data-k="${i}-${j}" class="${log.includes(i+'-'+j)?'marked':''}">${j+1}</button>`).join('')}</div></div>`).join('')}
     </div></article>`;
   }).join('')||'<div class="c">Создай программу, добавь упражнения и отмечай подходы по мере выполнения.</div>'}`;
 }
@@ -87,7 +87,10 @@ A.program=({i})=>{
 };
 A.moreExercise=()=>$('#exercises').insertAdjacentHTML('beforeend',exerciseRow());
 A.removeExercise=(_,el)=>el.closest('fieldset').remove();
-A.deleteProgram=({i})=>{if(confirm('Удалить программу?')){S.programs=S.programs.filter(p=>p.id!==i);close();render()}};
+function archiveProgram(p){
+  if(p&&Object.values(S.logs).some(day=>day[p.id]?.length))S.programArchive.push({...p,archived:true});
+}
+A.deleteProgram=({i})=>{if(confirm('Удалить программу?')){archiveProgram(S.programs.find(p=>p.id===i));S.programs=S.programs.filter(p=>p.id!==i);close();render()}};
 A.saveProgram=({i})=>{
   const name=$('#programName').value.trim(),items=[...document.querySelectorAll('#exercises fieldset')].map(row=>{
     const [name,n,reps,note]=[...row.querySelectorAll('input')].map(el=>el.value.trim());
@@ -96,9 +99,9 @@ A.saveProgram=({i})=>{
   if(!name||!items.length||items.some(e=>!e.name||!e.reps||!Number.isInteger(e.sets)||e.sets<1||e.sets>50))return $('#er').textContent='Укажи название, упражнения, 1–50 подходов и повторы';
   const p=S.programs.find(x=>x.id===i);
   if(p){
-    if(JSON.stringify(items)!==JSON.stringify(p.items)&&Object.values(S.logs).some(day=>day[i]?.length)){
-      if(!confirm('Состав изменился. Сбросить отметки подходов этой программы?'))return;
-      for(const day of Object.values(S.logs))delete day[i];
+    if((items.length!==p.items.length||items.some((e,k)=>e.name!==p.items[k].name||e.sets!==p.items[k].sets))&&Object.values(S.logs).some(day=>day[i]?.length)){
+      if(!confirm('Сохранить старые подходы в архиве и начать новую версию?'))return;
+      archiveProgram(p);p.id=i=uid();S.diaryIds.push(i);
     }
     Object.assign(p,{name,items});
   }else { i=uid(); S.programs.push({id:i,name,items}); S.diaryIds.push(i); }

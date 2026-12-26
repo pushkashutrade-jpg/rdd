@@ -1,8 +1,22 @@
 function money(){
-  const P=[['d','День'],['w','Неделя'],['m','Месяц'],['y','Год']],i=sumK('in',inP),o=sumK('out',inP),av=S.cards.reduce((a,c)=>a+bal(c.id),0),sv=bal('sav'),spend=Math.max(0,av-sv),lim=S.budget||0;
+  const P=[['d','День'],['w','Неделя'],['m','Месяц'],['y','Год']],av=S.cards.reduce((a,c)=>a+bal(c.id),0),sv=bal('sav'),spend=Math.max(0,av-sv),lim=S.budget||0;
   const chp=k=>`<button class="cch" data-a="pcur" data-k="${k}" aria-label="Валюта панели">${csym(pcc(k))}</button>`;
-  const dsp=[...Array(7)].map((_,k)=>sumK('out',d=>d==add(sel,k-6))),mx=Math.max(...dsp,1),dsum=dsp.reduce((a,b)=>a+b,0);
-  const pct=S.goal>0?sv/S.goal*100:0,used=100-free(),hc=pcc('hist'),h=S.tx.filter(t=>inP(t.date)).sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:0);
+  const days=new Map(Array.from({length:7},(_,k)=>[add(sel,k-6),k]));
+  const dsp=Array(7).fill(0), h=[], selectedMonth=sel.slice(0,7);
+  let i=0,o=0,spent=0;
+  for(const t of S.tx){
+    if(t.k==='out'){
+      const k=days.get(t.date);if(k!==undefined)dsp[k]+=t.a;
+      if(t.date.startsWith(selectedMonth))spent+=t.a;
+    }
+    if(!inP(t.date))continue;
+    h.push(t);
+    if(t.k==='in')i+=t.a;
+    if(t.k==='out')o+=t.a;
+  }
+  h.sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:0);
+  const mx=Math.max(...dsp,1),dsum=dsp.reduce((a,b)=>a+b,0);
+  const pct=S.goal>0?sv/S.goal*100:0,used=100-free(),hc=pcc('hist');
   const hist=t=>{
     const nm=t.n||(t.k=='in'?'Пополнение':t.k=='out'?'Списание':'Перевод');
     const cn=id=>esc((S.cards.find(c=>c.id==id)||{n:'--'}).n);
@@ -12,7 +26,7 @@ function money(){
     if(t.k=='tr')sub+=`<br><small>${cn(t.c)} → ${cn(t.to)}</small>`;
     return`<div class="t" data-a="tx" data-i="${t.id}"><div class="tt">${esc(nm)}<br>${sub}</div><b>${t.k=='in'?'+':t.k=='out'?'−':'⇄ '}${cv(t.a,hc)}</b></div>`;
   };
-  const spent=sumK('out',d=>d.slice(0,7)===sel.slice(0,7));
+
   const balance=lim-spent;
   return `<header class="row sp"><h1>Деньги</h1><button class="link" data-a="hm">${S.hideMoney?'Показать':'Скрыть'}</button></header>
   <div class="c focus">${chp('hero')}<small>На всех счетах</small>

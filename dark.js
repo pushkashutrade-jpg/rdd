@@ -186,7 +186,7 @@ function dmHome(){
   <section class="c"><div class="row sp"><h3>Весь период</h3><small>${st.days.length} дн.</small></div>
   <div class="stats">${metric('Задач',st.done+'/'+st.tot)}${metric('Тренировок',st.wo)}${metric('Лучшая серия',st.best+' дн.')}</div>${heat}</section>
   <section class="c"><div class="row sp"><h3>Дневник</h3><button class="link" data-a="dmDiaryAll">Все записи ›</button></div>
-  ${e.t||e.s?`<div class="dmen">${e.r?`<span class="dmrt">${'●'.repeat(e.r)}<i>${'●'.repeat(5-e.r)}</i></span>`:''}${e.t?`<p>${esc(e.t)}</p>`:''}${e.s?`<small>ИТОГ ДНЯ</small><p>${esc(e.s)}</p>`:''}</div>`:`<p class="mu">Нет записи за ${dt.getDate()} ${MG[dt.getMonth()]}</p>`}
+  ${e.t||e.s||e.r?`<div class="dmen">${e.r?`<span class="dmrt">${'●'.repeat(e.r)}<i>${'●'.repeat(5-e.r)}</i></span>`:''}${e.t?`<p>${esc(e.t)}</p>`:''}${e.s?`<small>ИТОГ ДНЯ</small><p>${esc(e.s)}</p>`:''}</div>`:`<p class="mu">Нет записи за ${dt.getDate()} ${MG[dt.getMonth()]}</p>`}
   <div class="g2"><button class="b gh" data-a="dmDiary" data-m="n">Запись</button><button class="b" data-a="dmDiary" data-m="s">Итог дня</button></div></section>
   <p class="dmfoot">WORK IN SILENCE</p>`;
 }
@@ -196,7 +196,7 @@ A.dmPlan=()=>{
     if(!v.s||!v.e)return'Укажи даты начала и завершения';
     if(v.e<v.s)return'Завершение раньше начала';
     if(dmDiff(v.s,v.e)>1825)return'Период не может быть длиннее 5 лет';
-    m.start=v.s;m.end=v.e;m.goal=v.g.trim().slice(0,240);
+    m.start=v.s;m.end=v.e;m.goal=v.g.trim();
   });
 };
 /* --- дневник --- */
@@ -214,11 +214,13 @@ A.dmDiarySave=({m})=>{
   const v=$('#dmt').value.trim(),e=S.dm.diary[sel]||{t:'',s:'',r:0};
   if(m=='s'){e.s=v;e.r=DMR}else e.t=v;
   if(!e.t&&!e.s&&!e.r)delete S.dm.diary[sel];else S.dm.diary[sel]=e;
-  close();render();toast('Сохранено');
+  if(flush()){close();render();toast('Сохранено')}
 };
+let diaryLimit=60;
+A.dmDiaryMore=()=>{const y=$('#md .sh').scrollTop;diaryLimit+=60;A.dmDiaryAll();$('#md .sh').scrollTop=y};
 A.dmDiaryAll=()=>{
-  const ks=Object.keys(S.dm.diary).sort().reverse().slice(0,60);
-  modal(`<h3>Дневник</h3>${ks.length?ks.map(k=>{const e=S.dm.diary[k],tx=(e.s||e.t||'').replace(/\s+/g,' ').slice(0,90);return`<div class="t" data-a="dmDiaryGo" data-d="${k}"><div class="tt">${dateLabel(k)}<br><small>${esc(tx)}</small></div><span class="mu">${e.r?e.r+'/5':''}</span></div>`}).join(''):'<p class="mu">Записей пока нет</p>'}<button class="b gh" data-a="close" style="width:100%;margin-top:12px">Закрыть</button>`);
+  const all=Object.keys(S.dm.diary).sort().reverse(),ks=all.slice(0,diaryLimit);
+  modal(`<h3>Дневник</h3>${ks.length?ks.map(k=>{const e=S.dm.diary[k],tx=(e.s||e.t||'').replace(/\s+/g,' ').slice(0,90);return`<div class="t" data-a="dmDiaryGo" data-d="${k}"><div class="tt">${dateLabel(k)}<br><small>${esc(tx)}</small></div><span class="mu">${e.r?e.r+'/5':''}</span></div>`}).join(''):'<p class="mu">Записей пока нет</p>'}<button class="b gh" data-a="close" style="width:100%;margin-top:12px">Закрыть</button>${all.length>ks.length?'<button class="b gh full" data-a="dmDiaryMore">Ещё записи</button>':''}`);
 };
 A.dmDiaryGo=d=>{sel=d.d;tab=0;close();render()};
 
@@ -260,7 +262,7 @@ A.dmWeek=()=>{
   ],v=>{
     const a=+v.a,b=+v.b,c=+v.c;
     if(![a,b,c].every(n=>Number.isInteger(n)&&n>=1&&n<=5))return'Оценки от 1 до 5';
-    S.dm.wk[k]={a,b,c,n:v.n.trim().slice(0,600)};
+    S.dm.wk[k]={a,b,c,n:v.n.trim()};
   });
 };
 function dmCompare(){
@@ -278,7 +280,8 @@ function dmCompare(){
 }
 function dmWeightChart(){
   const from=S.dm.start||S.dm.bs.at||'0000-00-00',pts=Object.keys(S.body).filter(d=>d>=from&&d<=T()&&+bodyState(d).weight>0).sort().map(d=>({d,v:+S.body[d].weight}));
-  if(S.dm.bs.weight&&S.dm.bs.at&&S.dm.bs.at>=from&&!pts.some(p=>p.d==S.dm.bs.at))pts.unshift({d:S.dm.bs.at,v:S.dm.bs.weight});
+  if(S.dm.bs.weight&&S.dm.bs.at&&S.dm.bs.at>=from&&!pts.some(p=>p.d==S.dm.bs.at))pts.push({d:S.dm.bs.at,v:S.dm.bs.weight});
+  pts.sort((a,b)=>a.d.localeCompare(b.d));
   if(!pts.length)return'<small>Добавь замер веса, чтобы увидеть динамику</small>';
   const g=S.dm.bg.weight,vals=pts.map(p=>p.v).concat(g?[g]:[]);
   let lo=Math.min(...vals),hi=Math.max(...vals);if(hi-lo<1){lo-=.5;hi+=.5}const pp=(hi-lo)*.14;lo-=pp;hi+=pp;
@@ -295,12 +298,12 @@ function dmWeightChart(){
   ${pts.length>1?`<div class="row sp" style="margin-top:6px"><small>Изменение за период</small><b class="${g&&((g-pts[0].v)*diff>0)?'pos':''}">${diff>0?'+':diff<0?'−':''}${NF.format(Math.abs(diff))} кг</b></div>`:''}`;
 }
 function dmSpark(key,label,max,fmt,col){
-  const ds=daysTo(T(),14),vs=ds.map(d=>+bodyState(d)[key]||0),have=vs.filter(v=>v>0),avg=have.length?have.reduce((a,b)=>a+b,0)/have.length:null;
+  const ds=daysTo(T(),14),vs=ds.map(d=>+bodyState(d)[key]||0),have=vs.filter((v,i)=>v>0||(key==='sleep'&&bodyState(ds[i]).sleep===0)),avg=have.length?have.reduce((a,b)=>a+b,0)/have.length:null;
   return`<div class="dmsp"><div class="row sp"><small>${label}</small><b>${avg==null?'—':fmt(avg)}</b></div><svg viewBox="0 0 140 28" width="100%" preserveAspectRatio="none" aria-hidden="true">${vs.map((v,i)=>`<rect x="${i*10}" y="${28-Math.max(v/max*26,1.5)}" width="7" height="${Math.max(v/max*26,1.5)}" rx="2" fill="${v>0?col:'var(--s3)'}" opacity="${v>0?.9:.5}"/>`).join('')}</svg></div>`;
 }
 function dmReady(){
   const ds=daysTo(T(),3),parts=[];
-  ds.forEach(d=>{const b=bodyState(d);if(+b.sleep>0)parts.push(dmClamp(b.sleep/8,0,1));['energy','rec','mood'].forEach(k=>{if(+b[k]>0)parts.push(b[k]/5)})});
+  ds.forEach(d=>{const b=bodyState(d);if(b.sleep!=null&&+b.sleep>=0)parts.push(dmClamp(b.sleep/8,0,1));['energy','rec','mood'].forEach(k=>{if(+b[k]>0)parts.push(b[k]/5)})});
   return parts.length?Math.round(parts.reduce((a,b)=>a+b,0)/parts.length*100):null;
 }
 function dmBody(){
@@ -343,9 +346,10 @@ function dmReadPhoto(file){
 }
 document.addEventListener('change',e=>{
   const t=e.target;if(t.id!=='dmpf'||!DARK)return;const f=t.files&&t.files[0];if(!f)return;
-  dmReadPhoto(f).then(p=>{
+  const owner=S;dmReadPhoto(f).then(p=>{
+    if(owner!==S||!DARK)return;
     if(JSON.stringify(S).length+p.u.length+p.t.length>4.4e6)return toast('Память почти заполнена. Удали старые фото или сделай экспорт.');
-    S.dm.photos.push({id:uid(),d:T(),u:p.u,t:p.t,n:''});render();toast('Фото добавлено');
+    S.dm.photos.push({id:uid(),d:T(),u:p.u,t:p.t,n:''});render();if(flush())toast('Фото добавлено');
   }).catch(()=>toast('Не удалось открыть фото'));
 });
 function dmPhotos(){
@@ -402,27 +406,27 @@ function dmAch(st,p){
   push('ph','Тело','Первое фото прогресса',S.dm.photos.length>0);
   const g=S.dm.bg.weight,b=S.dm.bs.weight,w=dmLast('weight');
   push('wg','Тело','Цель по весу достигнута',!!(g&&b&&w!=null&&((b>g&&w<=g)||(b<g&&w>=g))));
-  return L;
+  return L.map(a=>({...a,ok:a.ok||!!S.dm.ach[a.id]}));
 }
 function dmCheckAch(){
   if(!DARK||!DST)return;
   const nw=dmAch(DST,dmPeriod()).filter(x=>x.ok&&!S.dm.ach[x.id]);if(!nw.length)return;
-  nw.forEach(x=>S.dm.ach[x.id]=T());
+  nw.forEach(x=>S.dm.ach[x.id]=T());save();
   setTimeout(()=>toast(nw.length==1?'Достижение · '+nw[0].n:'Достижений открыто: '+nw.length),350);
 }
 function dmStreaks(){
   const dt=pd(sel),y=dt.getFullYear(),mo=dt.getMonth(),nd=dim(y,mo),td=T(),ms=mainSeries(),allBest=DST.best;
   const rk=dmRank(allBest),ach=dmAch(DST,dmPeriod()),got=ach.filter(x=>x.ok).length;
   const card=s=>{
-    const cells=[...Array(nd)].map((_,i)=>{const d=ymd(new Date(y,mo,i+1));return`<i class="${s.ch[d]?'on':s.fr&&s.fr[d]?'fz':''} ${d==td?'td':''}">${i+1}</i>`}).join('');
+    const cells=!S.ex[s.id]?'':[...Array(nd)].map((_,i)=>{const d=ymd(new Date(y,mo,i+1));return`<i class="${s.ch[d]?'on':s.fr&&s.fr[d]?'fz':''} ${d==td?'td':''}">${i+1}</i>`}).join('');
     const c=cur(s),gl=S.g.s,isM=!!ms&&ms.id==s.id;
     return`<div class="c"><div class="row sp"><div class="row" style="flex:1;gap:12px;min-height:34px" data-a="ex" data-i="${esc(s.id)}"><h3 style="font-size:22px;margin:0">${esc(s.n)}</h3><span class="row" style="gap:4px;color:var(--mu)">${svg(FL,16)}<b>${c}</b></span></div>
     <button class="ib star ${isM?'on':''}" data-a="mainSt" data-i="${esc(s.id)}" aria-label="Главный стрик"><svg width="23" height="23" viewBox="0 0 24 24" fill="${isM?'currentColor':'none'}" stroke="currentColor" stroke-width="1.85" stroke-linejoin="round"><path d="M12 2 15 9 22.5 9.5 16.7 14.4 18.6 22 12 17.8 5.4 22 7.3 14.4 1.5 9.5 9 9Z"/></svg></button>
     <div class="ck ${s.ch[sel]?'on':''}" data-a="sk" data-i="${esc(s.id)}" role="checkbox" aria-checked="${!!s.ch[sel]}">${s.ch[sel]?'✓':s.fr&&s.fr[sel]?'❄':''}</div></div>${recoveryBar(s)}
-    <div ${S.ex[s.id]?'':'hidden'}>${s.desc?`<small>${esc(s.desc)}</small>`:''}<div class="g3" style="border-radius:16px;margin:14px 0"><div><b class="row" style="justify-content:center;gap:4px">${c}${svg(FL,18)}</b><small>серия</small></div><div><b>${best(s)}</b><small>рекорд</small></div><div><b>${spct(s)}%</b><small>успешных дней</small></div></div>
+    ${!S.ex[s.id]?'':`<div>${s.desc?`<small>${esc(s.desc)}</small>`:''}<div class="g3" style="border-radius:16px;margin:14px 0"><div><b class="row" style="justify-content:center;gap:4px">${c}${svg(FL,18)}</b><small>серия</small></div><div><b>${best(s)}</b><small>рекорд</small></div><div><b>${spct(s)}%</b><small>успешных дней</small></div></div>
     ${prog(c/gl*100)}<div class="row sp" style="margin-top:6px"><small>цель серии</small><small>${c} / ${gl} дн.</small></div>
     <div class="t" style="margin-top:10px"><span class="tt">Отметок всего</span><span class="mu">${Object.keys(s.ch).length}</span></div><div class="t"><span class="tt">Начало</span><span class="mu">${esc(s.s)}</span></div>
-    <small style="display:block;margin-top:12px">${MN[mo]} ${y}</small><div class="dots" style="margin-top:6px">${cells}</div><button class="b gh" data-a="se" data-i="${esc(s.id)}" style="width:100%;margin-top:12px">Изменить</button></div></div>`;
+    <small style="display:block;margin-top:12px">${MN[mo]} ${y}</small><div class="dots" style="margin-top:6px">${cells}</div><button class="b gh" data-a="se" data-i="${esc(s.id)}" style="width:100%;margin-top:12px">Изменить</button></div>`}</div>`;
   };
   const n0=ms?cur(ms):0,k0=dmRank(n0),nx=DRT[k0+1];
   const hero=`<section class="c dmhero"><div class="dmew">${dmEmblem(n0,116,k0)}</div><div class="dml">Ранг</div><h2 class="dmh">${DRT[k0].n}</h2>
@@ -442,7 +446,7 @@ function dmSettings(){
   const R=RW,sw=swt,ch=chv,p=dmPeriod();
   return`<div class="row sp"><h1>Настройки</h1><button class="b gh" data-a="go" data-n="0">Готово</button></div>
 <div class="sh2">Режим изоляции</div><div class="grp">${R(ICO.moon,'Dark Mode',sw(true),'dmOff')}${R(ICO.cal,'Период и цель',ch(p?(p.phase=='done'?'завершён':'день '+p.day+' / '+p.total):'не задан'),'dmPlan')}${R(ICO.goal,'Цель серии',ch(S.g.s+' дн.'),'gs','data-k="s"')}${R(ICO.lock,'Заблокировать доступ','','dmLock')}</div>
-<div class="sh2">Данные</div><div class="grp">${R(ICO.up,'Экспорт',ch(''),'exp')}${R(ICO.dn,'Импорт',ch(''),'imp')}</div><small style="display:block;margin:0 4px 6px">Копия содержит оба режима и восстанавливается отдельно.</small>
+<div class="sh2">Данные</div><div class="grp">${R(ICO.up,'Экспорт',ch(''),'exp')}${R(ICO.dn,'Импорт',ch(''),'imp')}</div><small style="display:block;margin:0 4px 6px">Копия Dark Mode включает дневник и фото. Обычный режим сохраняется отдельно.</small>
 <div class="sh2">Сброс</div><div class="grp">${R(ICO.tr,'Сбросить Dark Mode','','rall','','dg')}</div>
 <div class="sh2">О приложении</div><div class="grp">${R(ICO.inf,'Версия',`<span class="v">${VER} · ${VER_DATE}</span>`,'nop')}</div>`;
 }
@@ -488,31 +492,35 @@ A.dmOff=()=>dmFx(false);
 
 /* ---------- переключение режима и анимация ---------- */
 function dmSwitch(toDark){
-  flush();
+  if(!flush())return false;
   DARK=!!toDark;DMX.a=DARK;saveDmx();
   S=loadS();
   if(DARK&&!S.dm.since)S.dm.since=T();
   S.seenVer=VER;
   tab=0;sel=T();per='m';dir=0;F=null;ps=0;DR={};PEND=null;AFTER=null;calOpen=false;lastTab=-1;trainingTab='overview';openedProgram=null;dmBT='prog';
-  flush();render();
+  checkpoint();flush();render();return true;
 }
 let FXB=false;
 /* переход режим → режим: новый экран разрывает старый от точки нажатия */
 let TAPX=innerWidth/2,TAPY=innerHeight/2;
 document.addEventListener('pointerdown',e=>{TAPX=e.clientX;TAPY=e.clientY},true);
 function dmFx(toDark,after){
+  if(FXB||!!toDark===DARK||!flush())return;
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches){
+    close();if(dmSwitch(toDark)){after?.();if(toDark&&!S.dm.start&&!S.dm.intro){S.dm.intro=true;A.dmPlan()}}return;
+  }
   if(!document.startViewTransition)return dmFxVeil(toDark,after);
   if(FXB||(!!toDark===DARK))return;FXB=true;close();
   const x=TAPX,y=TAPY,R=Math.hypot(Math.max(x,innerWidth-x),Math.max(y,innerHeight-y))*1.7,root=document.documentElement;
   const tear=(r,turn)=>'polygon('+Array.from({length:36},(_,i)=>{const a=i/36*6.2832+turn,k=r*(i%2?.62:1+(i%6)*.05);return`${(x+Math.cos(a)*k).toFixed(1)}px ${(y+Math.sin(a)*k).toFixed(1)}px`}).join(',')+')';
   root.classList.add('dmvt');
-  const vt=document.startViewTransition(()=>{if(toDark&&!DMX.u)return;dmSwitch(toDark);if(after)after()});
+  const vt=document.startViewTransition(()=>{if(toDark&&!DMX.u)return;if(dmSwitch(toDark))after?.()});
   vt.ready.then(()=>{
-    const o={duration:1500,easing:'cubic-bezier(.75,0,.2,1)',fill:'both'};
+    const o={duration:520,easing:'cubic-bezier(.75,0,.2,1)',fill:'both'};
     root.animate([{clipPath:tear(0,0),filter:`brightness(2.4) ${toDark?'sepia(1) hue-rotate(-50deg) saturate(6)':'saturate(0)'}`},{clipPath:tear(R*.16,.35),offset:.35},{clipPath:tear(R,1.3),filter:'none'}],{...o,pseudoElement:'::view-transition-new(root)'});
-    root.animate([{transform:'none',filter:'none'},{transform:`scale(.82) rotate(${toDark?-5:5}deg)`,filter:'blur(9px) brightness(.25) grayscale(1)'}],{...o,pseudoElement:'::view-transition-old(root)'});
+    root.animate([{transform:'none',filter:'none'},{transform:`scale(.82) rotate(${toDark?-5:5}deg)`,filter:'blur(3px) brightness(.25) grayscale(1)'}],{...o,pseudoElement:'::view-transition-old(root)'});
   }).catch(()=>{});
-  vt.finished.finally(()=>{root.classList.remove('dmvt');FXB=false;toast(toDark?'DARK MODE':'NORMAL MODE');if(toDark&&DARK&&!S.dm.start&&!S.dm.intro){S.dm.intro=true;A.dmPlan()}});
+  vt.finished.finally(()=>{root.classList.remove('dmvt');FXB=false;toast(toDark?'DARK MODE':'NORMAL MODE');if(toDark&&DARK&&!S.dm.start&&!S.dm.intro){S.dm.intro=true;save();A.dmPlan()}});
 }
 function dmFxVeil(toDark,after){
   if(FXB||(!!toDark===DARK))return;FXB=true;close();
@@ -521,9 +529,9 @@ function dmFxVeil(toDark,after){
   const title=toDark?'DARK MODE':'NORMAL MODE';
   o.innerHTML=`<div class="fxb">${Array.from({length:9},(_,i)=>`<i style="--i:${i}"></i>`).join('')}</div><div class="fxline"></div><div class="fxl"><img src="rd-silver.jpg" alt=""><s></s></div><div class="fxt"><b>${[...title].map((c,i)=>`<em style="--i:${i}">${c==' '?'&nbsp;':c}</em>`).join('')}</b><span>${toDark?'PROTOCOL ACTIVATED':'PROTOCOL DEACTIVATED'}</span></div>`;
   document.body.appendChild(o);
-  setTimeout(()=>{if(toDark&&!DMX.u)return;dmSwitch(toDark);if(after)after()},rm?160:1100);
-  setTimeout(()=>o.classList.add('end'),rm?520:2000);
-  setTimeout(()=>{o.remove();FXB=false;if(toDark&&DARK&&!S.dm.start&&!S.dm.intro){S.dm.intro=true;A.dmPlan()}},rm?900:2750);
+  setTimeout(()=>{if(toDark&&!DMX.u)return;if(dmSwitch(toDark))after?.()},rm?160:410);
+  setTimeout(()=>o.classList.add('end'),rm?520:680);
+  setTimeout(()=>{o.remove();FXB=false;if(toDark&&DARK&&!S.dm.start&&!S.dm.intro){S.dm.intro=true;A.dmPlan()}},rm?900:1050);
 }
 
 /* ---------- обёртки экранов ---------- */
